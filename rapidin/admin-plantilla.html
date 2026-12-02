@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Panel Admin Pro - PideLocal</title>
+    
+    <!-- ETIQUETAS PARA QUE SE VEA COMO APP NATIVA A PANTALLA COMPLETA -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Admin PideLocal">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#164e63">
+    <link rel="manifest" href="manifest.json">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- LIBRERÍAS DE FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+        body { font-family: 'Fredoka', sans-serif; }
+        .toggle-checkbox:checked { right: 0; border-color: #0891b2; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #0891b2; }
+        .toggle-checkbox:checked + .toggle-label:after { transform: translateX(100%); border-color: white; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-16">
+
+    <header class="bg-gradient-to-r from-cyan-900 to-teal-700 text-white px-4 py-4 sticky top-0 z-40 shadow-md">
+        <div class="flex justify-between items-center max-w-2xl mx-auto">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/25 border border-white/30 flex items-center justify-center shrink-0">
+                    <span id="admin-emoji" class="text-xl">🍽️</span>
+                </div>
+                <div>
+                    <h1 class="text-base font-black tracking-wide">Panel Admin Pro</h1>
+                    <p id="admin-nombre-local" class="text-cyan-200 text-xs font-bold">Cargando...</p>
+                </div>
+            </div>
+            <div class="flex gap-2 items-center">
+                <button onclick="hacerCorteCajaHoy()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-black shadow transition flex items-center gap-1 cursor-pointer">
+                    <span>💵</span> Corte
+                </button>
+                <a href="index.html" class="bg-cyan-950 px-3 py-2 rounded-xl border border-cyan-800 text-xs font-bold shadow-inner hover:bg-cyan-900 transition">🏠 Inicio</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-2xl mx-auto p-4 space-y-6">
+
+        <!-- CAMBIAR FOTO / LOGO DEL LOCAL EN EL INDEX -->
+        <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-extrabold text-slate-800 text-lg border-b border-slate-100 pb-2">🖼️ Logo / Foto en el Inicio (Index)</h2>
+            <div class="flex items-center gap-4">
+                <img id="preview-logo-admin" src="" class="w-16 h-16 rounded-2xl object-contain border bg-slate-50 shrink-0" onerror="this.src='https://images.unsplash.com/photo-1541592102796-414fd7ced7ce?w=200&auto=format&fit=crop&q=80'">
+                <div class="flex-1 space-y-2">
+                    <input type="text" id="input-nueva-url-logo" placeholder="Pega el enlace de la nueva foto o logo" class="w-full bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-cyan-500">
+                    <button onclick="guardarNuevoLogoLocal()" class="py-2.5 px-4 bg-cyan-700 hover:bg-cyan-600 text-white font-black rounded-xl text-xs transition-all shadow cursor-pointer">
+                        Actualizar Foto 💾
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ESTADÍSTICAS DE HOY -->
+        <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white p-4 rounded-3xl shadow-sm border border-slate-200">
+                <span class="text-[10px] font-bold text-slate-400 uppercase">Entregados Hoy</span>
+                <h3 id="admin-total-pedidos" class="text-2xl font-black text-slate-800 mt-1">0</h3>
+            </div>
+            <div class="bg-gradient-to-br from-cyan-900 to-teal-800 p-4 rounded-3xl shadow-sm border border-cyan-700 text-white">
+                <span class="text-[10px] font-bold text-cyan-200 uppercase">Ventas Netas Hoy</span>
+                <h3 id="admin-ganancias-netas" class="text-2xl font-black text-green-400 mt-1">$0</h3>
+            </div>
+        </div>
+
+        <!-- ESTADO DEL LOCAL -->
+        <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex justify-between items-center">
+            <div>
+                <h2 class="font-extrabold text-slate-800 text-lg">Estado del Local</h2>
+                <p id="texto-estado" class="text-sm font-bold text-cyan-600 mt-1">🟢 ABIERTO (Recibiendo pedidos)</p>
+            </div>
+            <div class="relative inline-block w-16 h-8 align-middle select-none transition duration-200 ease-in">
+                <input type="checkbox" name="toggle" id="toggle-local" checked onclick="cambiarEstadoLocal()" class="toggle-checkbox absolute block w-8 h-8 rounded-full bg-white border-4 border-slate-300 appearance-none cursor-pointer z-10 transition-transform duration-200 ease-in-out"/>
+                <label for="toggle-local" class="toggle-label block overflow-hidden h-8 rounded-full bg-slate-300 cursor-pointer transition-colors duration-200 ease-in-out"></label>
+            </div>
+        </div>
+
+        <!-- PEDIDOS EN VIVO -->
+        <div class="bg-white p-5 rounded-3xl shadow-md border-2 border-cyan-500 space-y-4 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-cyan-500 animate-pulse"></div>
+            <h2 class="font-extrabold text-slate-800 text-xl border-b border-slate-100 pb-2 flex items-center gap-2">🔔 Pedidos en Vivo</h2>
+            <div id="lista-pedidos-admin" class="space-y-4 pt-2">
+                <p class="text-center text-slate-400 py-4 text-xs font-semibold">Cargando pedidos...</p>
+            </div>
+        </div>
+
+        <!-- AQUÍ SE INYECTA EXACTAMENTE LA NUEVA SECCIÓN DEL SLIDER -->
+        <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-extrabold text-slate-800 text-lg border-b border-slate-100 pb-2">🍔 Slider Recomendados</h2>
+            <div class="flex gap-2 items-center">
+                <input type="text" id="slider-titulo-seccion" placeholder="Título (Ej. 🔥 Recomendados)" class="w-full bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none">
+                <button onclick="guardarTituloSlider()" class="bg-cyan-700 hover:bg-cyan-600 text-white px-4 py-3.5 rounded-xl text-sm font-bold shadow transition cursor-pointer shrink-0">Guardar</button>
+            </div>
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3 mt-2">
+                <span class="text-xs font-black text-slate-600 uppercase block">➕ Agregar Producto (Foto 1:1)</span>
+                <input type="text" id="slider-prod-url" placeholder="URL Imagen" class="w-full bg-white p-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="slider-prod-nombre" placeholder="Nombre" class="w-full bg-white p-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none">
+                    <input type="number" id="slider-prod-precio" placeholder="Precio ($)" class="w-full bg-white p-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none">
+                </div>
+                <input type="text" id="slider-prod-desc" placeholder="Descripción breve" class="w-full bg-white p-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none">
+                <button onclick="agregarProductoSlider()" class="w-full py-3 bg-cyan-700 hover:bg-cyan-600 text-white font-black rounded-xl text-xs transition shadow cursor-pointer mt-1">Añadir al Slider 🚀</button>
+            </div>
+            <div>
+                <h4 class="font-black text-slate-600 text-[10px] uppercase tracking-wider mb-2 mt-4">📦 Productos en el Slider</h4>
+                <div id="lista-slider-admin" class="space-y-2"></div>
+            </div>
+        </div>
+
+        <!-- AGREGAR NUEVO PRODUCTO CON MÍNIMO Y MÁXIMO -->
+        <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-extrabold text-slate-800 text-lg border-b border-slate-100 pb-2">➕ Agregar Nuevo Producto / Platillo</h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nombre de la Categoría (Sección)</label>
+                    <input type="text" id="nuevo-categoria" placeholder="Ej. Sushi, Tostadas, Bebidas, Platos Fuertes..." class="w-full bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-sm font-semibold">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input type="text" id="nuevo-nombre" placeholder="Nombre del producto" class="w-full bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-sm font-semibold">
+                    <input type="number" id="nuevo-precio" placeholder="Precio ($)" class="w-full bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-sm font-semibold">
+                </div>
+                <input type="text" id="nuevo-desc" placeholder="Descripción breve o ingredientes base" class="w-full bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-sm font-semibold">
+                
+                <!-- CONFIGURACIÓN DE OPCIONES E INGREDIENTES PERSONALIZADOS -->
+                <div class="bg-cyan-50/60 p-4 rounded-2xl border border-cyan-200 space-y-3">
+                    <span class="text-xs font-black text-cyan-900 uppercase block">⚙️ Configurar Ingredientes u Opciones (Opcional)</span>
+                    <input type="text" id="opcion-titulo" placeholder="Pregunta (Ej. Elige tus ingredientes)" class="w-full bg-white p-2.5 rounded-xl border border-cyan-200 text-xs font-semibold">
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <select id="opcion-tipo" class="bg-white p-2.5 rounded-xl border border-cyan-200 text-xs font-semibold">
+                            <option value="radio">Elegir solo 1 opción</option>
+                            <option value="checkboxes">Elegir varias (Casillas)</option>
+                        </select>
+                        <input type="number" id="opcion-min" placeholder="Mínimo (Ej. 1)" title="Mínimo de opciones obligatorias a elegir" class="bg-white p-2.5 rounded-xl border border-cyan-200 text-xs font-semibold">
+                        <input type="number" id="opcion-max" placeholder="Máximo (Ej. 3)" title="Máximo de opciones permitidas" class="bg-white p-2.5 rounded-xl border border-cyan-200 text-xs font-semibold">
+                    </div>
+
+                    <input type="text" id="opcion-valores" placeholder="Opciones separadas por coma (Ej. Pollo, Res, Camarón)" class="w-full bg-white p-2.5 rounded-xl border border-cyan-200 text-xs font-semibold">
+                </div>
+
+                <button onclick="agregarProductoAdmin()" class="w-full py-3.5 bg-cyan-700 hover:bg-cyan-600 text-white font-black rounded-xl text-sm shadow-md cursor-pointer transition-all">
+                    Guardar y Publicar Producto 🚀
+                </button>
+            </div>
+        </div>
+
+        <!-- INVENTARIO ACTUAL -->
+        <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 space-y-4">
+            <h2 class="font-extrabold text-slate-800 text-lg border-b border-slate-100 pb-2">📦 Inventario Actual</h2>
+            <div id="lista-admin-productos" class="space-y-3 pt-2"></div>
+        </div>
+
+    </main>
+
+    <audio id="sonido-admin" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const localId = urlParams.get('local') || 'mariscos-el-zurdo';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAoIRl4xoeU4ykgg2cdJNWcLMJWCsnq3no",
+            authDomain: "pidelocal-7ac2c.firebaseapp.com",
+            databaseURL: "https://pidelocal-7ac2c-default-rtdb.firebaseio.com",
+            projectId: "pidelocal-7ac2c",
+            storageBucket: "pidelocal-7ac2c.firebasestorage.app",
+            messagingSenderId: "356829889779",
+            appId: "1:356829889779:web:1dd6ba2087f4cf5b1a6386"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let inventarioAdmin = [];
+        let localAbierto = true;
+        let nombreLocalAdmin = "Negocio";
+        let listaIdsConocidos = [];
+        let esPrimeraCarga = true;
+        let pedidosCache = {};
+        let sliderProdsNube = {};
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.body.addEventListener('click', () => {
+                const audio = document.getElementById('sonido-admin');
+                audio.play().then(() => { audio.pause(); audio.currentTime = 0; }).catch(e => {});
+            }, { once: true });
+
+            db.ref('locales_directorio/' + localId).on('value', (snap) => {
+                let d = snap.val();
+                if(d) {
+                    nombreLocalAdmin = d.nombre;
+                    document.getElementById('admin-nombre-local').innerText = d.nombre;
+                    document.getElementById('admin-emoji').innerText = d.fallbackEmoji || '🍽️';
+                    if (d.defaultLogo) {
+                        document.getElementById('preview-logo-admin').src = d.defaultLogo;
+                        document.getElementById('input-nueva-url-logo').value = d.defaultLogo;
+                    }
+                }
+            });
+
+            db.ref(`locales/local_abierto_${localId}`).on('value', (snapshot) => {
+                let abierto = snapshot.val();
+                if (abierto === null) abierto = true; 
+                localAbierto = abierto;
+                document.getElementById('toggle-local').checked = localAbierto;
+                actualizarUIEstadoLocal();
+            });
+
+            db.ref(`titulo_seccion_deslizable/${localId}`).on('value', snap => {
+                let titulo = snap.val() || "";
+                document.getElementById('slider-titulo-seccion').value = titulo;
+            });
+            db.ref(`productos_deslizables/${localId}`).on('value', snap => {
+                sliderProdsNube = snap.val() || {};
+                renderizarListaSliderAdmin();
+            });
+
+            db.ref('pedidos').on('value', (snapshot) => {
+                const pedidosDiv = document.getElementById('lista-pedidos-admin');
+                pedidosDiv.innerHTML = "";
+                let hayPedidos = false;
+                let gananciaNetaHoy = 0;
+                let entregasHoyCount = 0;
+                pedidosCache = snapshot.val() || {};
+
+                let hoyFechaStr = new Date().toDateString();
+                let nuevasIdsActuales = Object.keys(pedidosCache);
+
+                if (!esPrimeraCarga) {
+                    let hayNuevo = nuevasIdsActuales.some(id => {
+                        let p = pedidosCache[id];
+                        return !listaIdsConocidos.includes(id) && p.tienda === nombreLocalAdmin && p.estado && p.estado.includes("Pendiente");
+                    });
+                    if (hayNuevo) {
+                        const audio = document.getElementById('sonido-admin');
+                        audio.currentTime = 0;
+                        audio.play().catch(e => console.log(e));
+                    }
+                }
+
+                listaIdsConocidos = nuevasIdsActuales;
+                esPrimeraCarga = false;
+
+                Object.keys(pedidosCache).forEach(key => {
+                    let pedido = pedidosCache[key];
+
+                    if (pedido.tienda === nombreLocalAdmin) {
+                        let fechaPedido = pedido.idPedido ? new Date(pedido.idPedido).toDateString() : hoyFechaStr;
+                        let esDeHoy = (fechaPedido === hoyFechaStr);
+
+                        if (pedido.estado && pedido.estado.includes("Entregado") && esDeHoy) {
+                            entregasHoyCount++;
+                            gananciaNetaHoy += ((pedido.total || 35) - 35);
+                        }
+
+                        if (!pedido.estado.includes("Entregado")) {
+                            hayPedidos = true;
+                            let botonesAccion = "";
+                            let colorBorde = "";
+
+                            if (pedido.estado.includes("Pendiente")) {
+                                colorBorde = "border-yellow-400";
+                                botonesAccion = `<button onclick="cambiarEstadoPedido('${key}', 'Preparando 🥘')" class="w-full bg-yellow-500 text-white font-black py-3 rounded-xl shadow-md cursor-pointer">✅ Aceptar y Preparar</button>`;
+                            } else if (pedido.estado.includes("Preparando")) {
+                                colorBorde = "border-cyan-500";
+                                botonesAccion = `<button onclick="cambiarEstadoPedido('${key}', 'Buscando Repartidor 🛵')" class="w-full bg-cyan-600 text-white font-black py-3 rounded-xl shadow-md cursor-pointer">🛵 Solicitar Repartidor</button>`;
+                            } else {
+                                colorBorde = "border-indigo-500";
+                                let infoRepartidor = pedido.repartidorAsignado ? `Repartidor: <strong>${pedido.repartidorAsignado}</strong>` : 'Buscando moto...';
+                                botonesAccion = `<div class="w-full bg-indigo-50 text-indigo-700 font-bold py-3 rounded-xl text-center text-sm border">Asignado <br><span class="text-xs">${infoRepartidor}</span></div>`;
+                            }
+
+                            let neto = (pedido.total || 35) - 35;
+                            pedidosDiv.innerHTML += `
+                                <div class="bg-white border-l-4 ${colorBorde} p-4 rounded-xl shadow-sm space-y-3 border">
+                                    <div class="flex justify-between items-start">
+                                        <div>
+                                            <h3 class="font-black text-slate-800 text-sm">Cliente: ${pedido.cliente}</h3>
+                                            <p class="text-xs font-semibold text-slate-500">📞 ${pedido.telefono} | 📍 ${pedido.direccion}</p>
+                                        </div>
+                                        <span class="text-[10px] font-black px-2 py-1 bg-slate-100 rounded-lg uppercase">${pedido.estado}</span>
+                                    </div>
+                                    <div class="bg-slate-50 p-3 rounded-lg text-xs font-medium text-slate-700">${pedido.detalleItems}</div>
+                                    <div class="flex justify-end items-center text-xs"><span class="font-black text-cyan-700 text-base">Total: $${neto}</span></div>
+                                    <div class="pt-2">${botonesAccion}</div>
+                                </div>`;
+                        }
+                    }
+                });
+
+                document.getElementById('admin-total-pedidos').innerText = entregasHoyCount;
+                document.getElementById('admin-ganancias-netas').innerText = `$${gananciaNetaHoy}`;
+
+                if (!hayPedidos) {
+                    pedidosDiv.innerHTML = `<div class="text-center py-6 bg-slate-50 rounded-xl border border-dashed text-slate-400 text-xs font-semibold">No hay pedidos activos.</div>`;
+                }
+            });
+
+            db.ref(`menus/${localId}`).on('value', (snapshot) => {
+                let datos = snapshot.val();
+                inventarioAdmin = datos ? (Array.isArray(datos) ? datos : Object.values(datos)) : [];
+                renderizarAdminInventario();
+            });
+        });
+
+        function guardarTituloSlider() {
+            let titulo = document.getElementById('slider-titulo-seccion').value.trim();
+            if(!titulo) return Swal.fire({ icon: 'warning', title: 'Escribe un título' });
+            db.ref(`titulo_seccion_deslizable/${localId}`).set(titulo).then(() => { Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Guardado', showConfirmButton: false, timer: 1000 }); });
+        }
+
+        function agregarProductoSlider() {
+            let url = document.getElementById('slider-prod-url').value.trim();
+            let nombre = document.getElementById('slider-prod-nombre').value.trim();
+            let precio = document.getElementById('slider-prod-precio').value.trim();
+            let desc = document.getElementById('slider-prod-desc').value.trim();
+            if (!url || !nombre || !precio) return Swal.fire({ icon: 'warning', title: 'Llena nombre, precio y foto' });
+            db.ref(`productos_deslizables/${localId}`).push({ url, nombre, desc, precio: Number(precio) }).then(() => {
+                document.getElementById('slider-prod-url').value = ''; 
+                document.getElementById('slider-prod-nombre').value = ''; 
+                document.getElementById('slider-prod-precio').value = '';
+                document.getElementById('slider-prod-desc').value = '';
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Añadido', showConfirmButton: false, timer: 1000 });
+            });
+        }
+
+        function renderizarListaSliderAdmin() {
+            let contenedor = document.getElementById('lista-slider-admin'); 
+            contenedor.innerHTML = "";
+            let arr = Object.entries(sliderProdsNube);
+            if(arr.length === 0) return contenedor.innerHTML = `<p class="text-xs text-slate-400 font-semibold text-center py-3 border border-dashed rounded-xl border-slate-200">Aún no hay productos.</p>`;
+            arr.forEach(([key, prod]) => {
+                contenedor.innerHTML += `
+                    <div class="bg-slate-50 p-2 rounded-xl border border-slate-200 flex justify-between items-center text-xs gap-3">
+                        <img src="${prod.url}" class="w-12 h-12 rounded-lg object-cover bg-white border border-slate-200">
+                        <div class="flex-1"><p class="font-bold text-slate-800">${prod.nombre}</p><p class="text-[9px] text-slate-500 line-clamp-1">${prod.desc || ''}</p><span class="text-cyan-700 font-black">$${prod.precio}</span></div>
+                        <button onclick="db.ref('productos_deslizables/${localId}/${key}').remove()" class="text-red-500 font-bold px-3 py-1 bg-red-100 rounded-lg cursor-pointer hover:bg-red-200 text-base shadow-sm">🗑️</button>
+                    </div>`;
+            });
+        }
+
+        function guardarNuevoLogoLocal() {
+            let nuevaUrl = document.getElementById('input-nueva-url-logo').value.trim();
+            if(!nuevaUrl) return Swal.fire({ icon: 'warning', title: 'Escribe o pega una URL válida' });
+
+            db.ref('locales_directorio/' + localId + '/defaultLogo').set(nuevaUrl).then(() => {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Foto actualizada en el Index! 🚀', showConfirmButton: false, timer: 1200 });
+            });
+        }
+
+        function hacerCorteCajaHoy() {
+            let hoyFechaStr = new Date().toDateString();
+            let entregasHoy = [];
+            let totalVentas = 0;
+
+            Object.values(pedidosCache).forEach(p => {
+                if (p.tienda === nombreLocalAdmin && p.estado && p.estado.includes("Entregado")) {
+                    let fechaPedido = p.idPedido ? new Date(p.idPedido).toDateString() : hoyFechaStr;
+                    if (fechaPedido === hoyFechaStr) {
+                        entregasHoy.push(p);
+                        totalVentas += ((p.total || 35) - 35);
+                    }
+                }
+            });
+
+            let detalleHtml = entregasHoy.length === 0 ? `<p class="text-slate-400 italic">Sin entregas hoy.</p>` : "";
+            entregasHoy.forEach(p => {
+                let neto = (p.total || 35) - 35;
+                detalleHtml += `<li class="border-b border-slate-700 pb-1 flex justify-between"><span>${p.cliente}</span><strong class="text-green-400">+$${neto}</strong></li>`;
+            });
+
+            Swal.fire({
+                title: '💵 Corte de Caja',
+                html: `<div class="text-left text-xs bg-slate-900 p-4 rounded-2xl border text-slate-200 space-y-2"><p class="text-green-400 font-bold text-sm">Total: $${totalVentas}</p><ul class="space-y-1">${detalleHtml}</ul></div>`,
+                background: '#1e293b', color: '#fff', confirmButtonColor: '#0891b2'
+            });
+        }
+
+        function guardarMenuEnNube() { db.ref(`menus/${localId}`).set(inventarioAdmin); }
+        function cambiarEstadoLocal() {
+            localAbierto = document.getElementById('toggle-local').checked;
+            db.ref(`locales/local_abierto_${localId}`).set(localAbierto);
+        }
+        function actualizarUIEstadoLocal() {
+            const texto = document.getElementById('texto-estado');
+            texto.innerHTML = localAbierto ? "🟢 ABIERTO (Recibiendo pedidos)" : "🔴 CERRADO (No se pueden hacer pedidos)";
+            texto.className = localAbierto ? "text-sm font-bold text-cyan-600 mt-1" : "text-sm font-bold text-red-600 mt-1";
+        }
+
+        function renderizarAdminInventario() {
+            const contenedor = document.getElementById('lista-admin-productos');
+            contenedor.innerHTML = "";
+            if (inventarioAdmin.length === 0) return contenedor.innerHTML = `<p class="text-center text-slate-400 py-4 text-xs font-semibold">No hay productos.</p>`;
+            
+            inventarioAdmin.forEach((item, index) => {
+                let badgeOpciones = item.opciones ? `<span class="bg-cyan-100 text-cyan-800 text-[9px] font-bold px-2 py-0.5 rounded-md ml-2">Con opciones</span>` : '';
+                contenedor.innerHTML += `
+                    <div class="bg-slate-50 p-4 rounded-2xl border space-y-3 ${item.disponible ? '' : 'opacity-60 bg-red-50/50'}">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <span class="text-[10px] font-black uppercase text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-100">${item.categoria || 'General'}</span>
+                                <h4 class="font-extrabold text-sm text-slate-800 mt-1 ${item.disponible ? '' : 'line-through'}">${item.nombre} ${badgeOpciones}</h4>
+                                <p class="text-xs text-slate-500">${item.desc || ''}</p>
+                            </div>
+                            <button onclick="eliminarProducto(${index})" class="text-red-500 text-sm font-bold px-2 py-1 cursor-pointer">🗑️</button>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 pt-2 border-t">
+                            <div class="flex items-center gap-1">$<input type="number" value="${item.precio}" onchange="cambiarPrecio(${index}, this.value)" class="w-20 bg-white text-cyan-700 font-black p-1.5 rounded-lg border text-sm text-center"></div>
+                            <button onclick="toggleDisponibilidad(${index})" class="text-xs font-bold px-3 py-1.5 rounded-lg ${item.disponible ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${item.disponible ? '🟢 Disponible' : '🔴 Agotado'}</button>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function agregarProductoAdmin() {
+            const categoria = document.getElementById('nuevo-categoria').value.trim() || "Especiales";
+            const nombre = document.getElementById('nuevo-nombre').value.trim();
+            const precio = parseFloat(document.getElementById('nuevo-precio').value);
+            const desc = document.getElementById('nuevo-desc').value.trim() || "Especialidad";
+            
+            const opcTitulo = document.getElementById('opcion-titulo').value.trim();
+            const opcTipo = document.getElementById('opcion-tipo').value;
+            const opcMin = parseInt(document.getElementById('opcion-min').value) || 0;
+            const opcMax = parseInt(document.getElementById('opcion-max').value) || 0;
+            const opcValoresRaw = document.getElementById('opcion-valores').value.trim();
+
+            if (!nombre || !precio || isNaN(precio)) return Swal.fire({ icon: 'warning', title: 'Faltan datos obligatorios' });
+
+            let nuevoObj = { id: Date.now(), categoria, nombre, desc, precio, disponible: true };
+
+            if (opcTitulo && opcValoresRaw) {
+                let valoresArray = opcValoresRaw.split(',').map(v => v.trim()).filter(v => v !== "");
+                if (valoresArray.length > 0) {
+                    nuevoObj.opciones = {
+                        titulo: opcTitulo,
+                        tipo: opcTipo,
+                        valores: valoresArray
+                    };
+                    if (opcTipo === 'checkboxes') {
+                        if (opcMin > 0) nuevoObj.opciones.minimo = opcMin;
+                        if (opcMax > 0) nuevoObj.opciones.maximo = opcMax;
+                    }
+                }
+            }
+
+            inventarioAdmin.push(nuevoObj);
+            guardarMenuEnNube(); 
+            
+            document.getElementById('nuevo-categoria').value = '';
+            document.getElementById('nuevo-nombre').value = ''; 
+            document.getElementById('nuevo-precio').value = ''; 
+            document.getElementById('nuevo-desc').value = '';
+            document.getElementById('opcion-titulo').value = '';
+            document.getElementById('opcion-min').value = '';
+            document.getElementById('opcion-max').value = '';
+            document.getElementById('opcion-valores').value = '';
+
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Platillo publicado! 🚀', showConfirmButton: false, timer: 1200 });
+        }
+
+        function cambiarPrecio(index, val) { let p = parseFloat(val); if (!isNaN(p) && p > 0) { inventarioAdmin[index].precio = p; guardarMenuEnNube(); } }
+        function toggleDisponibilidad(index) { inventarioAdmin[index].disponible = !inventarioAdmin[index].disponible; guardarMenuEnNube(); }
+        function cambiarEstadoPedido(k, st) { db.ref('pedidos/' + k).update({ estado: st }); }
+        function eliminarProducto(index) {
+            Swal.fire({ title: '¿Eliminar producto?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#0891b2' }).then(res => { if (res.isConfirmed) { inventarioAdmin.splice(index, 1); guardarMenuEnNube(); } });
+        }
+    </script>
+</body>
+</html>

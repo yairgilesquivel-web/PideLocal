@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Centro Maestro Unificado - PideLocal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- LIBRERÍAS DE FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+        body { font-family: 'Fredoka', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen pb-20">
+
+    <header class="bg-slate-800 border-b border-slate-700 px-4 py-4 sticky top-0 z-40 shadow-lg">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-lg font-black tracking-wide text-white">🚀 Centro Maestro</h1>
+                <p class="text-xs text-slate-400 font-medium">Panel de Control General</p>
+            </div>
+            <div class="flex gap-2 flex-wrap justify-end">
+                <button onclick="abrirModalSeccion('locales')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold shadow transition-colors cursor-pointer">🏪 Gestionar Locales</button>
+                <button onclick="abrirModalSeccion('fotos')" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-2 rounded-xl text-xs font-bold shadow transition-colors cursor-pointer">🖼️ Banners & Promos</button>
+                <button onclick="abrirModalSeccion('usuarios')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-xl text-xs font-bold shadow transition-colors cursor-pointer">👥 Usuarios & Seguridad</button>
+                <button onclick="abrirModalSeccion('promos')" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-xl text-xs font-bold shadow transition-colors cursor-pointer">📢 Banners Inicio</button>
+                <button onclick="abrirModalSeccion('repartidores')" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded-xl text-xs font-bold shadow transition-colors cursor-pointer">🛵 Repartidores</button>
+                <button onclick="limpiarHistorialEntregados()" class="bg-slate-700 hover:bg-red-600 text-white px-3 py-2 rounded-xl text-xs font-bold shadow transition-colors cursor-pointer">🧹 Limpiar</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-4 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-slate-800 p-5 rounded-3xl border border-slate-700 shadow-sm flex flex-col justify-between">
+                <div><span class="text-[10px] font-black text-blue-400 uppercase tracking-widest">🛵 Ganancias Envío</span><h3 id="stat-ganancias-envio" class="text-3xl font-black text-white mt-1">$0</h3></div>
+                <p class="text-[11px] text-slate-400 mt-3">($10 por pedido entregado)</p>
+            </div>
+            <div class="bg-slate-800 p-5 rounded-3xl border border-slate-700 shadow-sm flex flex-col justify-between">
+                <div><span class="text-[10px] font-black text-amber-400 uppercase tracking-widest">📱 Ganancias App</span><h3 id="stat-ganancias-app" class="text-3xl font-black text-white mt-1">$0</h3></div>
+                <p class="text-[11px] text-slate-400 mt-3">($5 de tarifa por orden)</p>
+            </div>
+            <div class="bg-gradient-to-br from-emerald-950 to-slate-800 p-5 rounded-3xl border border-emerald-500/40 shadow-lg flex flex-col justify-between">
+                <div><span class="text-[10px] font-black text-emerald-400 uppercase tracking-widest">💰 Total Hoy</span><h3 id="stat-total-general" class="text-3xl font-black text-white mt-1">$0</h3></div>
+                <p class="text-[11px] text-emerald-300/80 mt-3">Suma libre ($15 por orden)</p>
+            </div>
+        </div>
+
+        <div class="bg-slate-800 p-5 rounded-3xl border border-slate-700 shadow-md space-y-3">
+            <h2 class="font-black text-white text-sm uppercase tracking-wider flex items-center gap-2"><span>👥</span> Comisiones por Repartidor</h2>
+            <div id="contenedor-desempeno-repartidores" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"></div>
+        </div>
+
+        <div class="bg-slate-800 p-5 rounded-3xl border border-slate-700 shadow-md space-y-4">
+            <h2 class="font-black text-white text-base border-b border-slate-700 pb-3 flex items-center gap-2"><span>📋</span> Órdenes en Vivo</h2>
+            <div id="contenedor-pedidos-central" class="space-y-4"></div>
+        </div>
+    </main>
+
+    <!-- MODAL UNIFICADO DE GESTIÓN -->
+    <div id="modal-maestro" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-800 w-full max-w-xl rounded-3xl border border-slate-700 flex flex-col shadow-2xl max-h-[85vh]">
+            <div class="flex justify-between items-center border-b border-slate-700 p-4 bg-slate-900 rounded-t-3xl">
+                <h3 id="modal-titulo" class="text-lg font-black text-white">⚙️ Administración</h3>
+                <button onclick="cerrarModalMaestro()" class="text-slate-400 hover:text-white text-xl font-bold w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto flex-1 space-y-5">
+                
+                <!-- SECCIÓN 1: LOCALES -->
+                <div id="seccion-locales" class="space-y-5 hidden">
+                    <div class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+                        <h4 class="font-black text-white text-sm">➕ Agregar Nuevo Local</h4>
+                        <input type="text" id="nuevo-local-id" placeholder="ID único (Ej. tacos-don-pepe)" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold focus:outline-none">
+                        <input type="text" id="nuevo-local-nombre" placeholder="Nombre del Negocio" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold focus:outline-none">
+                        <input type="text" id="nuevo-local-desc" placeholder="Descripción breve" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold focus:outline-none">
+                        <select id="nuevo-local-cat" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold focus:outline-none">
+                            <option value="antojitos">Antojitos</option>
+                            <option value="mariscos">Mariscos</option>
+                            <option value="hamburguesas">Burgers / Alitas</option>
+                        </select>
+                        <button onclick="guardarNuevoLocal()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition shadow cursor-pointer">Registrar Local y Generar Menú 🚀</button>
+                    </div>
+
+                    <div>
+                        <h4 class="font-black text-white text-sm mb-2">🗑️ Locales Dinámicos Creados</h4>
+                        <div id="lista-locales-admin" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 2: CARRUSELES Y PROMOS -->
+                <div id="seccion-fotos" class="space-y-4 hidden">
+                    <div class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+                        <h4 class="font-black text-white text-sm">🖼️ Gestionar Promos y Carrusel del Local</h4>
+                        
+                        <label class="block text-[10px] text-slate-400 uppercase font-bold">Seleccionar Negocio:</label>
+                        <select id="foto-negocio-id" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold focus:outline-none">
+                            <option value="mariscos-el-zurdo">Mariscos El Zurdo (Fijo)</option>
+                        </select>
+
+                        <label class="block text-[10px] text-slate-400 uppercase font-bold">¿Dónde va esta imagen?</label>
+                        <select id="foto-carrusel-posicion" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold focus:outline-none">
+                            <option value="carrusel1">Arriba: 3 Promociones Cuadradas (1:1)</option>
+                            <option value="carrusel2">Abajo: Banner Carrusel Deslizable</option>
+                        </select>
+
+                        <input type="text" id="foto-negocio-url" placeholder="URL de la imagen (Ej. https://...)" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        <input type="text" id="foto-negocio-titulo" placeholder="Título o texto destacado (Ej. 2x1 en Sushi)" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        <input type="text" id="foto-negocio-categoria" placeholder="Categoría destino al hacer clic (Ej. Sushi)" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+
+                        <button onclick="agregarFotoNegocio()" class="w-full py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-black rounded-xl text-xs cursor-pointer">Subir Imagen 📸</button>
+                    </div>
+                    <div>
+                        <h4 class="font-black text-white text-sm mb-2">🗑️ Imágenes Actuales</h4>
+                        <div id="lista-fotos-negocio-admin" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 3: USUARIOS Y SEGURIDAD -->
+                <div id="seccion-usuarios" class="space-y-3 hidden">
+                    <p class="text-xs text-slate-400">Control de dispositivos y cuentas. Puedes bloquear o eliminar bromistas definitivamente.</p>
+                    <div id="lista-usuarios-admin" class="space-y-2"></div>
+                </div>
+
+                <!-- SECCIÓN 4: PROMOS Y BANNERS -->
+                <div id="seccion-promos" class="space-y-4 hidden">
+                    <div class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+                        <h4 class="font-black text-white text-sm">📢 Subir Banner al Inicio</h4>
+                        <input type="text" id="promo-titulo" placeholder="Título" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        <input type="text" id="promo-desc" placeholder="Descripción" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        <input type="text" id="promo-img" placeholder="URL de la imagen" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        <select id="promo-link" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                            <option value="">-- Destino --</option>
+                            <option value="menu-plantilla.html?local=mariscos-el-zurdo">Mariscos El Zurdo</option>
+                        </select>
+                        <button onclick="agregarPromo()" class="w-full py-3 bg-amber-600 text-white font-black rounded-xl text-xs cursor-pointer">Publicar Banner</button>
+                    </div>
+                    <div id="lista-promos-admin" class="space-y-2"></div>
+                </div>
+
+                <!-- SECCIÓN 5: REPARTIDORES -->
+                <div id="seccion-repartidores" class="space-y-4 hidden">
+                    <div class="bg-slate-900 p-4 rounded-2xl border border-slate-700 space-y-3">
+                        <h4 class="font-black text-white text-sm">🛵 Nuevo Repartidor</h4>
+                        <input type="text" id="rep-nombre" placeholder="Nombre completo" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        <input type="tel" id="rep-tel" placeholder="WhatsApp a 10 dígitos" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="rep-usuario" placeholder="Usuario" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                            <input type="password" id="rep-pass" placeholder="Contraseña" class="w-full bg-slate-800 text-white p-3 rounded-xl border border-slate-700 text-xs font-semibold">
+                        </div>
+                        <button onclick="agregarRepartidor()" class="w-full py-3 bg-blue-600 text-white font-black rounded-xl text-xs cursor-pointer">Registrar Repartidor</button>
+                    </div>
+                    <div id="lista-repartidores-admin" class="space-y-2"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAoIRl4xoeU4ykgg2cdJNWcLMJWCsnq3no",
+            authDomain: "pidelocal-7ac2c.firebaseapp.com",
+            databaseURL: "https://pidelocal-7ac2c-default-rtdb.firebaseio.com",
+            projectId: "pidelocal-7ac2c",
+            storageBucket: "pidelocal-7ac2c.firebasestorage.app",
+            messagingSenderId: "356829889779",
+            appId: "1:356829889779:web:1dd6ba2087f4cf5b1a6386"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let pedidosNube = {};
+        let repartidoresNube = {};
+        let promosNube = {};
+        let usuariosNube = {};
+        let localesDirectorioNube = {};
+        let fotosNegociosNube = {};
+
+        db.ref('pedidos').on('value', snap => { pedidosNube = snap.val() || {}; renderizarCentroPedidos(); });
+        db.ref('repartidores').on('value', snap => { repartidoresNube = snap.val() || {}; renderizarListaRepartidoresAdmin(); renderizarCentroPedidos(); });
+        db.ref('promos').on('value', snap => { promosNube = snap.val() || {}; renderizarListaPromosAdmin(); });
+        db.ref('usuarios_app').on('value', snap => { usuariosNube = snap.val() || {}; renderizarListaUsuariosAdmin(); });
+        db.ref('locales_directorio').on('value', snap => { 
+            localesDirectorioNube = snap.val() || {}; 
+            renderizarListaLocalesAdmin(); 
+            actualizarSelectoresLocalesFotos(); 
+        });
+        db.ref('fotos_negocios').on('value', snap => { fotosNegociosNube = snap.val() || {}; renderizarListaFotosNegocioAdmin(); });
+
+        function abrirModalSeccion(seccion) {
+            document.getElementById('modal-maestro').classList.remove('hidden');
+            document.getElementById('seccion-locales').classList.add('hidden');
+            document.getElementById('seccion-fotos').classList.add('hidden');
+            document.getElementById('seccion-usuarios').classList.add('hidden');
+            document.getElementById('seccion-promos').classList.add('hidden');
+            document.getElementById('seccion-repartidores').classList.add('hidden');
+
+            if(seccion === 'locales') {
+                document.getElementById('modal-titulo').innerText = '🏪 Gestión de Locales';
+                document.getElementById('seccion-locales').classList.remove('hidden');
+            } else if(seccion === 'fotos') {
+                document.getElementById('modal-titulo').innerText = '🖼️ Banners & Promociones';
+                document.getElementById('seccion-fotos').classList.remove('hidden');
+            } else if(seccion === 'usuarios') {
+                document.getElementById('modal-titulo').innerText = '👥 Usuarios & Seguridad';
+                document.getElementById('seccion-usuarios').classList.remove('hidden');
+            } else if(seccion === 'promos') {
+                document.getElementById('modal-titulo').innerText = '📢 Banners de Inicio';
+                document.getElementById('seccion-promos').classList.remove('hidden');
+            } else if(seccion === 'repartidores') {
+                document.getElementById('modal-titulo').innerText = '🛵 Base de Repartidores';
+                document.getElementById('seccion-repartidores').classList.remove('hidden');
+            }
+        }
+
+        function cerrarModalMaestro() { document.getElementById('modal-maestro').classList.add('hidden'); }
+
+        function actualizarSelectoresLocalesFotos() {
+            let select = document.getElementById('foto-negocio-id');
+            select.innerHTML = '<option value="mariscos-el-zurdo">Mariscos El Zurdo (Fijo)</option>';
+            Object.entries(localesDirectorioNube).forEach(([id, l]) => {
+                select.innerHTML += `<option value="${id}">${l.nombre}</option>`;
+            });
+        }
+
+        function agregarFotoNegocio() {
+            let negocioId = document.getElementById('foto-negocio-id').value;
+            let carruselPos = document.getElementById('foto-carrusel-posicion').value;
+            let url = document.getElementById('foto-negocio-url').value.trim();
+            let titulo = document.getElementById('foto-negocio-titulo').value.trim();
+            let categoriaDestino = document.getElementById('foto-negocio-categoria').value.trim();
+
+            if (!url) return Swal.fire({ icon: 'warning', title: 'Falta la URL de la foto', background: '#1e293b', color: '#fff' });
+            
+            db.ref(`fotos_negocios/${negocioId}/${carruselPos}`).push({ url, titulo, categoriaDestino }).then(() => {
+                document.getElementById('foto-negocio-url').value = '';
+                document.getElementById('foto-negocio-titulo').value = '';
+                document.getElementById('foto-negocio-categoria').value = '';
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Imagen añadida correctamente', showConfirmButton: false, timer: 1000, background: '#1e293b', color: '#fff' });
+            });
+        }
+
+        function renderizarListaFotosNegocioAdmin() {
+            let contenedor = document.getElementById('lista-fotos-negocio-admin'); 
+            contenedor.innerHTML = "";
+            let totalFotos = 0;
+            for(let neg in fotosNegociosNube) {
+                for(let carPos in fotosNegociosNube[neg]) {
+                    for(let fKey in fotosNegociosNube[neg][carPos]) {
+                        let foto = fotosNegociosNube[neg][carPos][fKey];
+                        totalFotos++;
+                        let nombreCarrusel = carPos === 'carrusel1' ? 'Arriba (3 Promos 1:1)' : 'Abajo (Banner)';
+                        contenedor.innerHTML += `
+                            <div class="bg-slate-900 p-2 rounded-xl border border-slate-700 flex justify-between items-center text-xs gap-3">
+                                <img src="${foto.url}" class="w-12 h-12 rounded-lg object-cover">
+                                <div class="flex-1"><span class="text-cyan-400 font-bold uppercase text-[9px] block">Local: ${neg} <br> <span class="text-yellow-400">${nombreCarrusel}</span></span><p class="font-bold text-white">${foto.titulo || 'Sin título'} ${foto.categoriaDestino ? `(🎯 ${foto.categoriaDestino})` : ''}</p></div>
+                                <button onclick="db.ref('fotos_negocios/${neg}/${carPos}/${fKey}').remove()" class="text-red-400 font-bold px-2 cursor-pointer" title="Borrar foto">🗑️</button>
+                            </div>`;
+                    }
+                }
+            }
+            if(totalFotos === 0) contenedor.innerHTML = `<p class="text-xs text-slate-500">No hay fotos registradas todavía.</p>`;
+        }
+
+        function guardarNuevoLocal() {
+            let id = document.getElementById('nuevo-local-id').value.trim().toLowerCase().replace(/\s+/g, '-');
+            let nombre = document.getElementById('nuevo-local-nombre').value.trim();
+            let desc = document.getElementById('nuevo-local-desc').value.trim();
+            let categoria = document.getElementById('nuevo-local-cat').value;
+
+            if (!id || !nombre || !desc) {
+                return Swal.fire({ icon: 'warning', title: 'Faltan datos', background: '#1e293b', color: '#fff' });
+            }
+
+            let nuevoLocalObj = {
+                id: id,
+                nombre: nombre,
+                desc: desc,
+                categoria: categoria,
+                link: `menu-plantilla.html?local=${id}`,
+                defaultLogo: 'img/logoana.png',
+                fallbackEmoji: '🍽️',
+                rating: '5.0',
+                abiertoKey: `local_abierto_${id}`,
+                bgClass: 'bg-emerald-50 border-emerald-100'
+            };
+
+            let menuBaseInicial = [
+                { id: 1, categoria: "Especialidades", nombre: "Platillo Principal", desc: "Preparado al momento con ingredientes frescos", precio: 150, disponible: true }
+            ];
+
+            db.ref('locales_directorio/' + id).set(nuevoLocalObj);
+            db.ref('menus/' + id).set(menuBaseInicial);
+            db.ref('locales/local_abierto_' + id).set(true).then(() => {
+                document.getElementById('nuevo-local-id').value = '';
+                document.getElementById('nuevo-local-nombre').value = '';
+                document.getElementById('nuevo-local-desc').value = '';
+                cerrarModalMaestro();
+                Swal.fire({ 
+                    icon: 'success', 
+                    title: '¡Local, Menú y Admin Creados! 🚀', 
+                    text: `Usa menu-plantilla.html?local=${id}`, 
+                    background: '#1e293b', 
+                    color: '#fff' 
+                });
+            }).catch((error) => {
+                Swal.fire({ icon: 'error', title: 'Error', text: error.message, background: '#1e293b', color: '#fff' });
+            });
+        }
+
+        function borrarLocalAdmin(localId, nombreLocal) {
+            Swal.fire({
+                title: `¿Borrar "${nombreLocal}"?`,
+                icon: 'warning', showCancelButton: true,
+                confirmButtonColor: '#ef4444', confirmButtonText: 'Sí, borrar',
+                background: '#1e293b', color: '#fff'
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    db.ref('locales_directorio/' + localId).remove();
+                    db.ref('menus/' + localId).remove();
+                    db.ref('locales/local_abierto_' + localId).remove();
+                    db.ref('fotos_negocios/' + localId).remove();
+                }
+            });
+        }
+
+        function renderizarListaLocalesAdmin() {
+            let cont = document.getElementById('lista-locales-admin');
+            cont.innerHTML = "";
+            let arr = Object.entries(localesDirectorioNube);
+            if(arr.length === 0) return cont.innerHTML = `<p class="text-xs text-slate-500">No hay locales dinámicos creados.</p>`;
+            arr.forEach(([id, l]) => {
+                cont.innerHTML += `
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-700 flex justify-between items-center text-xs">
+                        <div><p class="font-black text-white">${l.nombre}</p><span class="text-slate-400 font-mono">ID: ${id}</span></div>
+                        <button onclick="borrarLocalAdmin('${id}', '${l.nombre}')" class="bg-red-600 hover:bg-red-500 text-white font-bold px-2.5 py-1.5 rounded-lg cursor-pointer">🗑️ Borrar</button>
+                    </div>`;
+            });
+        }
+
+        function cambiarEstadoBloqueoDispositivo(telefono, dispositivoId, bloquear) {
+            let updates = {};
+            updates[`usuarios_app/${telefono}/bloqueado`] = bloquear;
+            if (dispositivoId) updates[`dispositivos_bloqueados/${dispositivoId}`] = bloquear;
+            db.ref().update(updates);
+        }
+
+        function borrarUsuarioAdmin(telefono, dispositivoId) {
+            Swal.fire({
+                title: '¿Borrar usuario?', icon: 'warning', showCancelButton: true,
+                confirmButtonColor: '#ef4444', confirmButtonText: 'Sí, borrar',
+                background: '#1e293b', color: '#fff'
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    let updates = {};
+                    updates[`usuarios_app/${telefono}`] = null;
+                    if(dispositivoId) updates[`dispositivos_bloqueados/${dispositivoId}`] = null;
+                    db.ref().update(updates);
+                }
+            });
+        }
+
+        function renderizarListaUsuariosAdmin() {
+            let cont = document.getElementById('lista-usuarios-admin');
+            cont.innerHTML = "";
+            let arr = Object.entries(usuariosNube);
+            if(arr.length === 0) return cont.innerHTML = `<p class="text-xs text-slate-500">No hay clientes registrados.</p>`;
+            arr.forEach(([tel, u]) => {
+                let bloqueado = u.bloqueado === true;
+                let devId = u.dispositivoId || '';
+                cont.innerHTML += `
+                    <div class="bg-slate-900 p-3 rounded-xl border ${bloqueado ? 'border-red-500/50' : 'border-slate-700'} flex justify-between items-center text-xs">
+                        <div>
+                            <p class="font-black text-white">${u.nombre || 'Usuario'} 📱 ${u.telefono}</p>
+                            <span class="${bloqueado ? 'text-red-400' : 'text-emerald-400'} font-bold">${bloqueado ? '🔴 Bloqueado' : '🟢 Activo'}</span>
+                        </div>
+                        <div class="flex gap-1.5">
+                            ${bloqueado 
+                                ? `<button onclick="cambiarEstadoBloqueoDispositivo('${tel}', '${devId}', false)" class="bg-emerald-600 text-white px-2 py-1.5 rounded-lg cursor-pointer">Desbloquear</button>`
+                                : `<button onclick="cambiarEstadoBloqueoDispositivo('${tel}', '${devId}', true)" class="bg-red-600 text-white px-2 py-1.5 rounded-lg cursor-pointer">Bloquear</button>`
+                            }
+                            <button onclick="borrarUsuarioAdmin('${tel}', '${devId}')" class="bg-slate-800 text-slate-300 px-2 py-1.5 rounded-lg cursor-pointer">🗑️</button>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function agregarPromo() {
+            let titulo = document.getElementById('promo-titulo').value.trim();
+            let descripcion = document.getElementById('promo-desc').value.trim();
+            let imagen = document.getElementById('promo-img').value.trim();
+            let link = document.getElementById('promo-link').value;
+            if(!titulo || !imagen || !link) return Swal.fire({ icon: 'warning', title: 'Faltan datos', background: '#1e293b', color: '#fff' });
+            db.ref('promos').push({ titulo, descripcion, imagen, link, etiqueta: "Destacado", colorEtiqueta: "bg-cyan-600" });
+            document.getElementById('promo-titulo').value = ''; document.getElementById('promo-desc').value = ''; document.getElementById('promo-img').value = '';
+            Swal.fire({ toast: true, icon: 'success', title: 'Banner publicado', showConfirmButton: false, timer: 1000, background: '#1e293b', color: '#fff' });
+        }
+        function renderizarListaPromosAdmin() {
+            let cont = document.getElementById('lista-promos-admin'); cont.innerHTML = "";
+            Object.entries(promosNube).forEach(([k, p]) => {
+                cont.innerHTML += `<div class="bg-slate-900 p-2 rounded-xl border border-slate-700 flex justify-between items-center text-xs"><span class="text-white font-bold">${p.titulo}</span><button onclick="db.ref('promos/${k}').remove()" class="text-red-400 font-bold px-2 cursor-pointer">🗑️</button></div>`;
+            });
+        }
+
+        function agregarRepartidor() {
+            let nombre = document.getElementById('rep-nombre').value.trim();
+            let telefono = document.getElementById('rep-tel').value.trim();
+            let usuario = document.getElementById('rep-usuario').value.trim();
+            let pass = document.getElementById('rep-pass').value.trim();
+            if(!nombre || !telefono || !usuario || !pass) return Swal.fire({ icon: 'warning', title: 'Faltan datos', background: '#1e293b', color: '#fff' });
+            db.ref('repartidores').push({ nombre, telefono, usuario, pass });
+            document.getElementById('rep-nombre').value = ''; document.getElementById('rep-tel').value = ''; document.getElementById('rep-usuario').value = ''; document.getElementById('rep-pass').value = '';
+            Swal.fire({ toast: true, icon: 'success', title: 'Repartidor registrado', showConfirmButton: false, timer: 1000, background: '#1e293b', color: '#fff' });
+        }
+        function renderizarListaRepartidoresAdmin() {
+            let cont = document.getElementById('lista-repartidores-admin'); cont.innerHTML = "";
+            Object.entries(repartidoresNube).forEach(([k, r]) => {
+                cont.innerHTML += `<div class="bg-slate-900 p-2 rounded-xl border border-slate-700 flex justify-between items-center text-xs"><span class="text-white font-bold">${r.nombre} (${r.telefono})</span><button onclick="db.ref('repartidores/${k}').remove()" class="text-red-400 font-bold px-2 cursor-pointer">🗑️</button></div>`;
+            });
+        }
+
+        function asignarRepartidorPedido(firebaseKey, valor) {
+            if(!valor) return; let partes = valor.split('|');
+            db.ref('pedidos/' + firebaseKey).update({ repartidorAsignado: partes[0], repartidorTel: partes[1], estado: "Asignado 🛵" });
+        }
+        function hacerCorteCajaRepartidor(nombreRepartidor) {
+            let pedidos = Object.values(pedidosNube).filter(p => p.repartidorAsignado === nombreRepartidor && p.estado.includes("Entregado"));
+            if (pedidos.length === 0) return Swal.fire({ title: `Corte: ${nombreRepartidor}`, text: 'Sin entregas completadas.', background: '#1e293b', color: '#fff' });
+            let detalleHtml = ""; pedidos.forEach(p => detalleHtml += `<li class="border-b border-slate-800 pb-1">🛍️ <b>${p.tienda}</b> <span class="text-emerald-400 font-bold">(+$15)</span></li>`);
+            Swal.fire({ title: `💵 Comisión a Liquidar`, html: `<div class="text-left text-xs bg-slate-900 p-4 rounded-2xl border border-slate-700 text-slate-200"><p class="text-sm font-black text-emerald-400 mb-2">Total: $${pedidos.length * 15}</p><ul class="space-y-1">${detalleHtml}</ul></div>`, confirmButtonColor: '#16a34a', background: '#1e293b', color: '#fff' });
+        }
+        function renderizarCentroPedidos() {
+            const contenedor = document.getElementById('contenedor-pedidos-central');
+            const contenedorDesempeno = document.getElementById('contenedor-desempeno-repartidores');
+            let pedidosArray = Object.entries(pedidosNube).reverse();
+            let repsArray = Object.values(repartidoresNube);
+            let totalEntregados = 0; let statsRepartidores = {};
+            repsArray.forEach(r => statsRepartidores[r.nombre] = 0);
+
+            pedidosArray.forEach(([key, pedido]) => {
+                if (pedido.estado.includes("Entregado")) { totalEntregados++; if (pedido.repartidorAsignado && statsRepartidores[pedido.repartidorAsignado] !== undefined) statsRepartidores[pedido.repartidorAsignado]++; }
+            });
+
+            document.getElementById('stat-ganancias-envio').innerText = `$${totalEntregados * 10}`;
+            document.getElementById('stat-ganancias-app').innerText = `$${totalEntregados * 5}`;
+            document.getElementById('stat-total-general').innerText = `$${totalEntregados * 15}`;
+
+            contenedorDesempeno.innerHTML = "";
+            repsArray.forEach(r => {
+                contenedorDesempeno.innerHTML += `
+                    <div onclick="hacerCorteCajaRepartidor('${r.nombre}')" class="bg-slate-900 hover:bg-slate-800 p-3.5 rounded-2xl border border-slate-700/80 flex justify-between items-center cursor-pointer shadow-sm group">
+                        <div><p class="font-extrabold text-white text-xs group-hover:text-blue-400">${r.nombre} 👆</p><p class="text-[10px] text-slate-400">Entregas: <strong class="text-green-400">${statsRepartidores[r.nombre] || 0}</strong></p></div>
+                        <div class="text-right"><span class="text-[10px] font-bold text-slate-400 uppercase block">Te debe</span><span class="text-sm font-black text-emerald-400">$${(statsRepartidores[r.nombre] || 0) * 15}</span></div>
+                    </div>`;
+            });
+
+            if (pedidosArray.length === 0) return contenedor.innerHTML = `<div class="bg-slate-900/50 p-8 rounded-2xl text-center border border-slate-700/50 space-y-2"><span class="text-3xl">📭</span><p class="text-xs text-slate-400 font-medium">No hay pedidos.</p></div>`;
+
+            contenedor.innerHTML = "";
+            pedidosArray.forEach(([firebaseKey, pedido]) => {
+                let colorBorde = "border-yellow-500/30 bg-slate-900/40";
+                if (pedido.estado.includes("Camino") || pedido.estado.includes("Asignado")) colorBorde = "border-blue-500/30 bg-slate-900/60";
+                if (pedido.estado.includes("Entregado")) colorBorde = "border-green-500/30 bg-slate-900/30";
+                let opcionesRepartidores = repsArray.map(r => `<option value="${r.nombre}|${r.telefono}" ${pedido.repartidorAsignado === r.nombre ? 'selected' : ''}>${r.nombre}</option>`).join('');
+
+                contenedor.innerHTML += `
+                    <div class="p-4 rounded-2xl border ${colorBorde} space-y-3">
+                        <div class="flex justify-between items-start border-b border-slate-700 pb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-2xl">${pedido.emoji || '🍽️'}</span>
+                                <div><h4 class="font-black text-white text-sm">${pedido.tienda} <span class="text-xs font-normal text-slate-400">(${pedido.hora})</span></h4><p class="text-xs text-slate-300 font-semibold">Cliente: ${pedido.cliente} (${pedido.telefono})</p></div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-black bg-slate-800 text-slate-200 border border-slate-700">${pedido.estado}</span>
+                        </div>
+                        <div class="text-xs text-slate-300 space-y-1"><p class="font-bold text-slate-400 uppercase text-[9px] tracking-wider">Dirección:</p><p class="bg-slate-950 p-2 rounded-xl text-slate-200">${pedido.direccion}</p></div>
+                        <div class="bg-slate-950 border border-slate-700 p-3 rounded-2xl space-y-2 mt-2">
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-400">Asignar Repartidor:</span>
+                                <select onchange="asignarRepartidorPedido('${firebaseKey}', this.value)" class="bg-slate-800 text-white p-2 rounded-xl border border-slate-700 font-bold text-xs"><option value="">-- Seleccionar --</option>${opcionesRepartidores}</select>
+                            </div>
+                            ${pedido.repartidorAsignado ? `<p class="text-xs text-blue-300">🛵 Asignado a: <strong class="text-white">${pedido.repartidorAsignado}</strong></p>` : ''}
+                        </div>
+                    </div>`;
+            });
+        }
+        function limpiarHistorialEntregados() { Swal.fire({ title: '¿Limpiar historial?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#2563eb', background: '#1e293b', color: '#fff' }).then((res) => { if(res.isConfirmed) db.ref('pedidos').remove(); }); }
+    </script>
+</body>
+</html>
