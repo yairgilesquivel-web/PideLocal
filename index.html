@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PideLocal - Tu Comunidad</title>
+    
+    <!-- ETIQUETAS ANTI-CACHÉ -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    
+    <!-- ========================================== -->
+    <!-- BURLADOR DE CACHÉ PARA OBLIGAR A DESCARGAR EL LOGO NUEVO PNG (?v=3) -->
+    <link rel="manifest" href="manifest.json?v=3">
+    <link rel="apple-touch-icon" href="logo-puga.png?v=3">
+    <link rel="icon" href="logo-puga.png?v=3">
+    <!-- ========================================== -->
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#f8fafc">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- LIBRERÍAS DE FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <!-- LIBRERÍA DE MENSAJERÍA AÑADIDA -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+        body { font-family: 'Fredoka', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-20">
+
+    <!-- ========================================== -->
+    <!-- CORTINA DE LANZAMIENTO -->
+    <!-- ========================================== -->
+    <div id="pantalla-lanzamiento" class="fixed inset-0 bg-gradient-to-br from-blue-900 to-slate-900 z-[100] flex flex-col items-center justify-center text-white px-4 pb-16">
+        <h1 class="text-4xl font-black mb-2 text-center drop-shadow-lg">¡PideLocal llega a Puga! 🚀</h1>
+        <p class="text-blue-200 text-center mb-8 font-medium">Guarda esta app en tu pantalla de inicio.<br>Todos los negocios se revelarán en:</p>
+        
+        <div class="flex gap-3 text-center mb-12">
+            <div class="bg-white/10 backdrop-blur-md p-4 rounded-3xl w-24 shadow-2xl border border-white/20">
+                <span id="count-dias" class="text-4xl font-black text-blue-400">00</span>
+                <p class="text-[10px] uppercase font-extrabold text-slate-300 mt-1">Días</p>
+            </div>
+            <div class="bg-white/10 backdrop-blur-md p-4 rounded-3xl w-24 shadow-2xl border border-white/20">
+                <span id="count-horas" class="text-4xl font-black text-blue-400">00</span>
+                <p class="text-[10px] uppercase font-extrabold text-slate-300 mt-1">Horas</p>
+            </div>
+            <div class="bg-white/10 backdrop-blur-md p-4 rounded-3xl w-24 shadow-2xl border border-white/20">
+                <span id="count-min" class="text-4xl font-black text-blue-400">00</span>
+                <p class="text-[10px] uppercase font-extrabold text-slate-300 mt-1">Min</p>
+            </div>
+        </div>
+
+        <div class="animate-bounce flex flex-col items-center">
+            <span class="text-3xl mb-3">👇</span>
+            <button id="btn-instalar-app" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2.5 rounded-full font-black text-sm shadow-xl cursor-pointer transition-colors">Añadir a Inicio</button>
+        </div>
+    </div>
+    <!-- ========================================== -->
+
+    <!-- ENCABEZADO FIJO PERFECTO -->
+    <header class="bg-white sticky top-0 z-50 w-full shadow-sm border-b border-slate-100" style="padding-top: env(safe-area-inset-top);">
+        <div class="px-4 py-3 flex justify-between items-center max-w-2xl mx-auto">
+            <div class="flex flex-col">
+                <span class="text-[10px] font-bold text-blue-500 uppercase tracking-wider mt-1">Entregando en</span>
+                <div class="flex items-center gap-1 cursor-pointer">
+                    <span class="font-extrabold text-slate-800 text-sm md:text-base">📍 Puga, Nayarit</span>
+                    <span class="text-xs text-slate-400">▼</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 mt-1">
+                <!-- NUEVO BOTÓN DE NOTIFICACIONES AQUÍ -->
+                <button id="btn-notificaciones" class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer border border-blue-200">
+                    <span>🔔</span>
+                    <span class="hidden sm:inline">Alertas</span>
+                </button>
+
+                <button onclick="window.location.href='portal-repartidores.html'" class="text-slate-500 hover:text-blue-600 hover:bg-blue-50 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer border border-slate-200 bg-white shadow-sm">
+                    <span>🛵</span>
+                    <span class="hidden sm:inline">Soy Repartidor</span>
+                </button>
+                <button onclick="abrirModalRepartidorInfo()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer border border-slate-200">
+                    <span>🚀</span>
+                    <span class="hidden sm:inline">Únete</span>
+                </button>
+                <div onclick="abrirPerfilCliente()" id="btn-perfil-header" class="w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center text-xl shadow-inner border border-blue-100 cursor-pointer hover:bg-blue-100 transition-colors" title="Mi Cuenta">👤</div>
+            </div>
+        </div>
+    </header>
+
+    <main id="vista-principal" class="max-w-2xl mx-auto space-y-6 pt-4">
+        
+        <div id="seccion-inicio" class="space-y-6">
+            
+            <div class="px-4">
+                <div class="bg-white flex items-center p-3 rounded-2xl shadow-sm border border-slate-100">
+                    <span class="text-xl mr-2 opacity-60">🔍</span>
+                    <input type="text" id="input-buscador" oninput="filtrarNegocios()" placeholder="¿Qué se te antoja hoy? (Ej. mariscos...)" class="w-full bg-transparent border-none outline-none text-sm font-medium text-slate-700 placeholder-slate-400">
+                </div>
+            </div>
+
+            <div class="px-4 relative" id="contenedor-carrusel" style="display: none;">
+                <div class="overflow-hidden rounded-3xl shadow-sm relative h-36 sm:h-44 bg-slate-200 border border-slate-200">
+                    <div id="carrusel-track" class="flex transition-transform duration-500 ease-in-out h-full w-full"></div>
+                    <div id="carrusel-dots" class="absolute bottom-2.5 left-0 right-0 flex justify-center gap-1.5 z-10 pointer-events-none"></div>
+                </div>
+            </div>
+
+            <div class="px-4">
+                <h3 class="text-sm font-extrabold text-slate-800 tracking-wide mb-3">Categorías</h3>
+                <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                    <button onclick="filtrarCategoria('todos', this)" class="cat-card flex flex-col items-center justify-center w-20 h-20 bg-blue-600 text-white rounded-2xl shadow-sm border border-blue-600 transition-all cursor-pointer flex-shrink-0 transform active:scale-95">
+                        <span class="text-2xl mb-1">🔥</span>
+                        <span class="text-[10px] font-black uppercase tracking-wider">Todos</span>
+                    </button>
+                    <button onclick="filtrarCategoria('mariscos', this)" class="cat-card flex flex-col items-center justify-center w-20 h-20 bg-white text-slate-700 rounded-2xl shadow-sm border border-slate-200 transition-all cursor-pointer flex-shrink-0 transform active:scale-95">
+                        <span class="text-2xl mb-1">🐟</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Mariscos</span>
+                    </button>
+                    <button onclick="filtrarCategoria('antojitos', this)" class="cat-card flex flex-col items-center justify-center w-20 h-20 bg-white text-slate-700 rounded-2xl shadow-sm border border-slate-200 transition-all cursor-pointer flex-shrink-0 transform active:scale-95">
+                        <span class="text-2xl mb-1">🌮</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Antojitos</span>
+                    </button>
+                    
+                    <button onclick="cambiarVista('servicios')" class="flex flex-col items-center justify-center w-20 h-20 bg-slate-800 text-white rounded-2xl shadow-sm border border-slate-800 transition-all cursor-pointer flex-shrink-0 transform active:scale-95">
+                        <span class="text-2xl mb-1">🛠️</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Servicios</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="px-4 pb-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-sm font-extrabold text-slate-800 tracking-wide">Negocios en tu zona</h3>
+                </div>
+                <div class="space-y-4" id="contenedor-negocios"></div>
+            </div>
+
+        </div>
+
+        <div id="seccion-servicios" class="px-4 space-y-4 hidden pt-2">
+            <div class="flex justify-between items-center mb-4 border-b border-slate-200 pb-3">
+                <h3 class="text-xl font-black text-slate-800 tracking-wide">🛠️ Directorio Local</h3>
+                <button onclick="cambiarVista('inicio')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-full text-xs font-bold transition-colors">← Volver</button>
+            </div>
+            <p class="text-xs text-slate-500 font-medium mb-4">Encuentra técnicos y especialistas de confianza listos para atenderte por WhatsApp.</p>
+            <div id="contenido-servicios-agrupados" class="space-y-6 pb-6"></div>
+        </div>
+
+        <div id="seccion-pedidos" class="px-4 space-y-4 hidden pt-2">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-lg font-black text-slate-800 tracking-wide">📦 Mis Pedidos</h3>
+                <button onclick="cambiarVista('inicio')" class="text-xs font-bold text-blue-600 underline">Volver al inicio</button>
+            </div>
+            <div id="contenedor-mis-pedidos" class="space-y-4"></div>
+        </div>
+
+        <div id="seccion-favoritos" class="px-4 space-y-4 hidden pt-2">
+            <div class="flex justify-between items-center mb-2">
+                <h3 class="text-lg font-black text-slate-800 tracking-wide">❤️ Mis Favoritos</h3>
+                <button onclick="cambiarVista('inicio')" class="text-xs font-bold text-blue-600 underline">Volver al inicio</button>
+            </div>
+            <div id="contenedor-favoritos" class="space-y-4"></div>
+        </div>
+
+    </main>
+
+    <nav class="bg-white border-t border-slate-200 fixed bottom-0 w-full z-50 shadow-[0_-2px_4px_rgba(0,0,0,0.02)]">
+        <div class="max-w-2xl mx-auto flex justify-around items-center py-2">
+            <button id="nav-btn-inicio" onclick="cambiarVista('inicio')" class="flex flex-col items-center gap-0.5 text-blue-600 cursor-pointer">
+                <span class="text-xl">🏠</span>
+                <span class="text-[9px] font-black">Inicio</span>
+            </button>
+            <button id="nav-btn-pedidos" onclick="cambiarVista('pedidos')" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-blue-500 transition-colors cursor-pointer">
+                <span class="text-xl opacity-60">🧾</span>
+                <span class="text-[9px] font-bold">Pedidos</span>
+            </button>
+            <button id="nav-btn-favoritos" onclick="cambiarVista('favoritos')" class="flex flex-col items-center gap-0.5 text-slate-400 hover:text-blue-500 transition-colors cursor-pointer">
+                <span class="text-xl opacity-60">❤️</span>
+                <span class="text-[9px] font-bold">Favoritos</span>
+            </button>
+        </div>
+    </nav>
+
+    <audio id="sonido-cliente" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAoIRl4xoeU4ykgg2cdJNWcLMJWCsnq3no",
+            authDomain: "pidelocal-7ac2c.firebaseapp.com",
+            databaseURL: "https://pidelocal-7ac2c-default-rtdb.firebaseio.com",
+            projectId: "pidelocal-7ac2c",
+            storageBucket: "pidelocal-7ac2c.firebasestorage.app",
+            messagingSenderId: "356829889779",
+            appId: "1:356829889779:web:1dd6ba2087f4cf5b1a6386"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        
+        // INICIALIZACIÓN DE MENSAJERÍA
+        const messaging = firebase.messaging();
+
+        let promosNube = [];
+        let estadoLocalesNube = {};
+        let pedidosNube = [];
+        let miTelefonoLimpio = (localStorage.getItem('mi_telefono_cliente') || "").trim();
+        let estadosConocidos = {};
+
+        let dispositivoId = localStorage.getItem('dispositivo_uid');
+        if (!dispositivoId) {
+            dispositivoId = 'dev_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
+            localStorage.setItem('dispositivo_uid', dispositivoId);
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            verificarDispositivoYBloqueoGlobal();
+
+            // LÓGICA DEL BOTÓN DE NOTIFICACIONES (ACTUALIZADA PARA GUARDAR EN DB)
+            const btnNotificaciones = document.getElementById('btn-notificaciones');
+            if(btnNotificaciones) {
+                btnNotificaciones.addEventListener('click', async () => {
+                    try {
+                        const permiso = await Notification.requestPermission();
+                        if (permiso === 'granted') {
+                            const token = await messaging.getToken({ 
+                                vapidKey: 'BNtMYBG_woPoNft532XOyQvGo5rJOf5BjHqbasaMRiUiZSs5SsbRM4f9-UkVaKZd2tI65ITYl7XcbzVGD3A5Tc0' 
+                            });
+                            console.log('¡Éxito! El token es:', token);
+
+                            // === NUEVO: GUARDAR EL TOKEN EN FIREBASE ===
+                            let telefonoActivo = localStorage.getItem('mi_telefono_cliente');
+                            if (telefonoActivo) {
+                                // Actualizamos el perfil del usuario con su nuevo token
+                                db.ref('usuarios_app/' + telefonoActivo).update({
+                                    tokenNotificaciones: token
+                                });
+                                console.log('Token guardado en la base de datos para:', telefonoActivo);
+                            } else {
+                                console.log('No hay teléfono registrado aún para guardar el token.');
+                            }
+                            // ============================================
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: '¡Alertas Activadas!',
+                                text: 'Te avisaremos cuando tu pedido vaya en camino.',
+                                customClass: { popup: 'rounded-[2.5rem] p-6' }
+                            });
+                        } else {
+                            console.log('El usuario no quiso activar las notificaciones.');
+                        }
+                    } catch (error) {
+                        console.error('Error con las notificaciones:', error);
+                    }
+                });
+            }
+        });
+
+        function mostrarPantallaBloqueoTotal() {
+            let mensajeWp = encodeURIComponent("Hola, mi cuenta fue bloqueada en PideLocal y creo que fue un error. Me gustaría aclararlo.");
+            document.body.innerHTML = `
+                <div class="min-h-screen bg-slate-900 flex items-center justify-center p-6 text-center">
+                    <div class="bg-white p-8 rounded-[2.5rem] shadow-2xl max-w-md w-full space-y-4 border border-slate-100">
+                        <span class="text-5xl block">🚫</span>
+                        <h1 class="text-xl font-black text-slate-800">Acceso Denegado</h1>
+                        <p class="text-xs text-slate-500 font-medium leading-relaxed">
+                            Este dispositivo o cuenta ha sido bloqueado por los administradores debido a restricciones de seguridad o reportes de uso indebido.
+                        </p>
+                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs text-slate-600 font-bold">
+                            ¿Crees que fue un error? Comunícate con soporte.
+                        </div>
+                        <a href="https://wa.me/523112990723?text=${mensajeWp}" target="_blank" class="w-full block py-3.5 bg-[#25D366] hover:bg-green-600 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg transition-all cursor-pointer">
+                            💬 Hablar por WhatsApp (311 299 0723)
+                        </a>
+                    </div>
+                </div>
+            `;
+        }
+
+        function verificarDispositivoYBloqueoGlobal() {
+            db.ref('dispositivos_bloqueados/' + dispositivoId).on('value', (snap) => {
+                if (snap.val() === true) {
+                    mostrarPantallaBloqueoTotal();
+                    return;
+                }
+
+                let telGuardado = localStorage.getItem('mi_telefono_cliente');
+                let nombreGuardado = localStorage.getItem('mi_nombre_cliente');
+
+                if (!telGuardado || !nombreGuardado) {
+                    db.ref('sistema/lanzamiento').once('value', lSnap => {
+                        let config = lSnap.val();
+                        let publico = config ? config.publico : false;
+                        const esCreador = new URLSearchParams(window.location.search).get('modo') === 'creador';
+                        
+                        if (publico === true || esCreador) {
+                            mostrarModalRegistroPulido();
+                        }
+                    });
+                } else {
+                    db.ref('usuarios_app/' + telGuardado).on('value', (userSnap) => {
+                        let userData = userSnap.val();
+                        if (userData && userData.bloqueado === true) {
+                            mostrarPantallaBloqueoTotal();
+                        }
+                    });
+                }
+            });
+        }
+
+        function mostrarModalRegistroPulido() {
+            Swal.fire({
+                title: '<div class="text-xl font-black text-slate-800 pt-2">¡Bienvenido a PideLocal! 🚀</div>',
+                html: `
+                    <div class="text-left space-y-4 px-2 pt-1 pb-2">
+                        <p class="text-xs text-slate-500 leading-relaxed font-medium">Ingresa tus datos para hacer tus pedidos de forma rápida y segura en tu comunidad.</p>
+                        
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Tu Nombre</label>
+                            <div class="relative flex items-center">
+                                <span class="absolute left-3.5 text-slate-400">👤</span>
+                                <input type="text" id="swal-nombre" placeholder="Ej. Juan Pérez" class="w-full bg-slate-50 text-slate-800 pl-10 pr-4 py-3 rounded-2xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-blue-600 transition-all">
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">Número de Teléfono / WhatsApp</label>
+                            <div class="relative flex items-center">
+                                <span class="absolute left-3.5 text-slate-400">📱</span>
+                                <input type="tel" id="swal-telefono" placeholder="A 10 dígitos" maxlength="10" class="w-full bg-slate-50 text-slate-800 pl-10 pr-4 py-3 rounded-2xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-blue-600 transition-all">
+                            </div>
+                        </div>
+                    </div>
+                `,
+                confirmButtonText: 'Empezar a Pedir ✨',
+                confirmButtonColor: '#2563eb',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                customClass: {
+                    popup: 'rounded-[2.5rem] p-6 shadow-2xl border border-slate-100',
+                    confirmButton: 'w-full py-3.5 rounded-2xl font-black text-sm tracking-wide shadow-lg shadow-blue-500/20 cursor-pointer'
+                },
+                preConfirm: () => {
+                    let nombre = document.getElementById('swal-nombre').value.trim();
+                    let telefono = document.getElementById('swal-telefono').value.trim();
+
+                    if (!nombre || telefono.length < 10) {
+                        Swal.showValidationMessage('Por favor escribe tu nombre y un número válido a 10 dígitos.');
+                        return false;
+                    }
+                    return { nombre, telefono };
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    db.ref('dispositivos_bloqueados/' + dispositivoId).once('value', (snap) => {
+                        if (snap.val() === true) {
+                            mostrarPantallaBloqueoTotal();
+                            return;
+                        }
+
+                        localStorage.setItem('mi_nombre_cliente', result.value.nombre);
+                        localStorage.setItem('mi_telefono_cliente', result.value.telefono);
+                        miTelefonoLimpio = result.value.telefono;
+                        
+                        db.ref('usuarios_app/' + result.value.telefono).set({
+                            nombre: result.value.nombre,
+                            telefono: result.value.telefono,
+                            dispositivoId: dispositivoId,
+                            ultimoAcceso: Date.now(),
+                            bloqueado: false
+                        });
+
+                        Swal.fire({ 
+                            icon: 'success', 
+                            title: '¡Todo listo!', 
+                            text: 'Disfruta de los mejores negocios de Puga.',
+                            showConfirmButton: false, 
+                            timer: 1400,
+                            customClass: { popup: 'rounded-[2.5rem] p-6' }
+                        });
+                    });
+                }
+            });
+        }
+
+        function abrirPerfilCliente() {
+            let nombre = localStorage.getItem('mi_nombre_cliente') || 'Usuario';
+            let telefono = localStorage.getItem('mi_telefono_cliente') || 'Sin registrar';
+
+            Swal.fire({
+                title: '<div class="text-lg font-black text-slate-800">👤 Mi Cuenta</div>',
+                html: `
+                    <div class="text-left bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 text-xs text-slate-700 my-2">
+                        <p><strong>Nombre:</strong> ${nombre}</p>
+                        <p><strong>Teléfono:</strong> ${telefono}</p>
+                        <p class="text-emerald-600 font-bold pt-1">🟢 Cuenta activa en este dispositivo</p>
+                    </div>
+                `,
+                showCancelButton: true,
+                confirmButtonText: 'Cerrar sesión',
+                cancelButtonText: 'Volver',
+                confirmButtonColor: '#ef4444',
+                customClass: {
+                    popup: 'rounded-[2.5rem] p-6 shadow-2xl border border-slate-100',
+                    confirmButton: 'py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer',
+                    cancelButton: 'py-2.5 px-4 rounded-xl font-bold text-xs cursor-pointer bg-slate-200 text-slate-700'
+                }
+            }).then((res) => {
+                if(res.isConfirmed) {
+                    localStorage.clear();
+                    window.location.reload();
+                }
+            });
+        }
+
+        document.body.addEventListener('click', function activarAlertasInvisibles() {
+            if (Notification.permission !== "granted" && Notification.permission !== "denied") {
+                Notification.requestPermission();
+            }
+            const audio = document.getElementById('sonido-cliente');
+            audio.play().then(() => {
+                audio.pause();
+                audio.currentTime = 0;
+            }).catch(e => {});
+            document.body.removeEventListener('click', activarAlertasInvisibles);
+        }, { once: true });
+
+        db.ref('promos').on('value', (snapshot) => { promosNube = snapshot.val() ? Object.values(snapshot.val()) : []; inicializarCarrusel(); });
+        db.ref('locales').on('value', (snapshot) => { estadoLocalesNube = snapshot.val() || {}; renderizarDirectorio(); renderizarFavoritos(); });
+
+        const originalNegociosFijos = [
+            { id: 'mariscos-el-zurdo', nombre: 'Mariscos El Zurdo', desc: 'Tostadas, cocteles y filetes de mariscos frescos.', categoria: 'mariscos', link: 'menu-mariscos-el-zurdo.html', defaultLogo: 'img/logozurdo.png', fallbackEmoji: '🦐', rating: '4.9', abiertoKey: 'local_abierto_mariscos_el_zurdo', bgClass: 'bg-cyan-50 border-cyan-100' }
+        ];
+        let negociosData = [...originalNegociosFijos];
+
+        db.ref('locales_directorio').on('value', (snapshot) => {
+            let nuevosLocales = snapshot.val();
+            if (nuevosLocales) {
+                let listaDinamica = Object.values(nuevosLocales);
+                negociosData = [...originalNegociosFijos, ...listaDinamica];
+            } else {
+                negociosData = [...originalNegociosFijos];
+            }
+            renderizarDirectorio();
+            renderizarFavoritos();
+        });
+
+        db.ref('pedidos').on('value', (snapshot) => {
+            miTelefonoLimpio = (localStorage.getItem('mi_telefono_cliente') || "").trim();
+            pedidosNube = snapshot.val() ? Object.entries(snapshot.val()).map(([k, v]) => ({ key: k, ...v })) : [];
+            
+            if (miTelefonoLimpio) {
+                let misPedidos = pedidosNube.filter(p => p.telefono === miTelefonoLimpio);
+                misPedidos.forEach(p => {
+                    if (estadosConocidos[p.key] && estadosConocidos[p.key] !== p.estado) {
+                        if (p.estado.includes("En Camino") || p.estado.includes("Asignado")) {
+                            notificarCliente("🛵 ¡Tu pedido va en camino!", `Tu repartidor se dirige a tu domicilio.`);
+                        } else if (p.estado.includes("Entregado")) {
+                            notificarCliente("✅ ¡Pedido Entregado!", `¡Que lo disfrutes, gracias por usar PideLocal!`);
+                        }
+                    }
+                    estadosConocidos[p.key] = p.estado;
+                });
+            }
+
+            if (!document.getElementById('seccion-pedidos').classList.contains('hidden')) {
+                renderizarMisPedidos();
+            }
+            actualizarNotificacionPedidos();
+        });
+
+        function actualizarNotificacionPedidos() {
+            miTelefonoLimpio = (localStorage.getItem('mi_telefono_cliente') || "").trim();
+            if(!miTelefonoLimpio) return;
+            
+            let tieneActivos = pedidosNube.some(p => p.telefono === miTelefonoLimpio && !p.estado.includes("Entregado"));
+            let navBtn = document.getElementById('nav-btn-pedidos');
+            let iconSpan = navBtn.querySelector('span:first-child');
+            
+            if (tieneActivos) {
+                iconSpan.innerHTML = '🧾<span class="absolute top-0 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border border-white"></span>';
+                iconSpan.classList.add('relative');
+                iconSpan.classList.remove('opacity-60');
+            } else {
+                iconSpan.innerHTML = '🧾';
+                iconSpan.classList.remove('relative');
+                if(!document.getElementById('seccion-pedidos').classList.contains('hidden') === false) {
+                    iconSpan.classList.add('opacity-60');
+                }
+            }
+        }
+
+        function notificarCliente(titulo, cuerpo) {
+            if (Notification.permission === "granted") new Notification(titulo, { body: cuerpo, icon: "https://cdn-icons-png.flaticon.com/512/3204/3204098.png" });
+            document.getElementById('sonido-cliente').play().catch(e => console.log(e));
+        }
+
+        const serviciosData = [
+            { id: 'tecnico-lavadoras', nombre: 'Técnico de Lavadoras', desc: 'Reparación y mantenimiento de lavadoras y electrodomésticos.', telefono: '523113915301', defaultLogo: 'servicios/reparacionpolo.jpeg', fallbackEmoji: '🧼', bgClass: 'bg-blue-50 border-blue-100', categoriaServicio: '🛠️ Mantenimiento y Reparación' },
+            { id: 'tecnico-refrigeradores', nombre: 'Técnico de Refrigeradores', desc: 'Reparación y mantenimiento de refrigeradores y congeladores.', telefono: '523112250327', defaultLogo: 'servicios/reparacionrefrigerador.jpeg', fallbackEmoji: '❄️', bgClass: 'bg-blue-50 border-blue-100', categoriaServicio: '🛠️ Mantenimiento y Reparación' }
+        ];
+
+        let categoriaActiva = 'todos'; let textoBusqueda = ''; let currentSlide = 0; let totalSlides = 0;
+
+        function inicializarCarrusel() {
+            const track = document.getElementById('carrusel-track'); const dots = document.getElementById('carrusel-dots'); const contenedor = document.getElementById('contenedor-carrusel');
+            if (promosNube.length === 0) { contenedor.style.display = 'none'; return; }
+            contenedor.style.display = 'block'; totalSlides = promosNube.length; track.innerHTML = ''; dots.innerHTML = '';
+            promosNube.forEach((promo, index) => {
+                let colEtiqueta = promo.colorEtiqueta || "bg-amber-600";
+                track.innerHTML += `
+                    <a href="${promo.link}" class="min-w-full h-full relative shrink-0 block cursor-pointer">
+                        <img src="${promo.imagen}" alt="${promo.titulo}" class="w-full h-full object-cover object-center" onerror="this.src='https://images.unsplash.com/photo-1541592102796-414fd7ced7ce?w=600&auto=format&fit=crop&q=80'">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4 transition-all hover:bg-black/10">
+                            <span class="${colEtiqueta} text-white text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md w-max mb-1 shadow-sm">${promo.etiqueta || 'Oferta'}</span>
+                            <span class="text-white font-black text-lg leading-tight">${promo.titulo}</span>
+                            <span class="text-slate-200 text-xs font-medium">${promo.descripcion}</span>
+                        </div>
+                    </a>
+                `;
+                dots.innerHTML += `<div class="dot w-${index === 0 ? '3' : '1.5'} h-1.5 rounded-full ${index === 0 ? 'bg-white' : 'bg-white/50'} transition-all shadow-sm"></div>`;
+            });
+        }
+
+        function moverCarrusel() {
+            if (totalSlides <= 1) return; currentSlide = (currentSlide + 1) % totalSlides;
+            const track = document.getElementById('carrusel-track'); if(track) track.style.transform = `translateX(-${currentSlide * 100}%)`;
+            document.querySelectorAll('.dot').forEach((dot, index) => { dot.className = index === currentSlide ? "dot w-3 h-1.5 rounded-full bg-white transition-all shadow-sm" : "dot w-1.5 h-1.5 rounded-full bg-white/50 transition-all shadow-sm"; });
+        }
+        setInterval(moverCarrusel, 3500);
+
+        function cambiarVista(vista) {
+            document.getElementById('seccion-inicio').classList.add('hidden'); 
+            document.getElementById('seccion-pedidos').classList.add('hidden'); 
+            document.getElementById('seccion-favoritos').classList.add('hidden');
+            document.getElementById('seccion-servicios').classList.add('hidden');
+
+            document.getElementById('nav-btn-inicio').className = "flex flex-col items-center gap-0.5 text-slate-400 hover:text-blue-500 transition-colors cursor-pointer";
+            document.getElementById('nav-btn-pedidos').className = "flex flex-col items-center gap-0.5 text-slate-400 hover:text-blue-500 transition-colors cursor-pointer";
+            document.getElementById('nav-btn-favoritos').className = "flex flex-col items-center gap-0.5 text-slate-400 hover:text-blue-500 transition-colors cursor-pointer";
+
+            if (vista === 'inicio') { 
+                document.getElementById('seccion-inicio').classList.remove('hidden'); 
+                document.getElementById('nav-btn-inicio').className = "flex flex-col items-center gap-0.5 text-blue-600 cursor-pointer"; 
+                renderizarDirectorio(); 
+            } 
+            else if (vista === 'pedidos') { 
+                document.getElementById('seccion-pedidos').classList.remove('hidden'); 
+                document.getElementById('nav-btn-pedidos').className = "flex flex-col items-center gap-0.5 text-blue-600 cursor-pointer"; 
+                renderizarMisPedidos(); 
+            } 
+            else if (vista === 'favoritos') { 
+                document.getElementById('seccion-favoritos').classList.remove('hidden'); 
+                document.getElementById('nav-btn-favoritos').className = "flex flex-col items-center gap-0.5 text-blue-600 cursor-pointer"; 
+                renderizarFavoritos(); 
+            }
+            else if (vista === 'servicios') {
+                document.getElementById('seccion-servicios').classList.remove('hidden');
+                renderizarServiciosAgrupados();
+            }
+            
+            actualizarNotificacionPedidos();
+        }
+
+        function abrirModalRepartidorInfo() {
+            Swal.fire({ title: '🛵 ¿Quieres ser Repartidor?', text: 'Únete al equipo de socios repartidores, genera ingresos por cada entrega y maneja tus propios tiempos.', icon: 'question', showCancelButton: true, confirmButtonText: '¡Sí, hablar por WhatsApp! 🚀', cancelButtonText: 'Cerrar', confirmButtonColor: '#25D366' })
+            .then((result) => { if (result.isConfirmed) { window.open(`https://wa.me/5213113944431?text=Hola`, '_blank'); } });
+        }
+
+        function obtenerFavoritos() { return JSON.parse(localStorage.getItem('mis_favoritos')) || []; }
+        function toggleFavorito(event, idTienda) {
+            event.preventDefault(); event.stopPropagation(); let favoritos = obtenerFavoritos(); let index = favoritos.indexOf(idTienda);
+            if (index > -1) { favoritos.splice(index, 1); Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Eliminado de favoritos', showConfirmButton: false, timer: 900 }); } 
+            else { favoritos.push(idTienda); Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Agregado a favoritos! ❤️', showConfirmButton: false, timer: 900 }); }
+            localStorage.setItem('mis_favoritos', JSON.stringify(favoritos)); renderizarDirectorio();
+            if (!document.getElementById('seccion-favoritos').classList.contains('hidden')) renderizarFavoritos();
+        }
+
+        function filtrarCategoria(cat, elementoBtn) {
+            categoriaActiva = cat;
+            document.querySelectorAll('.cat-card').forEach(b => { b.className = "cat-card flex flex-col items-center justify-center w-20 h-20 bg-white text-slate-700 rounded-2xl shadow-sm border border-slate-200 transition-all cursor-pointer flex-shrink-0 transform active:scale-95"; let texto = b.querySelector('span:nth-child(2)'); if(texto) texto.className = "text-[10px] font-bold uppercase tracking-wider"; });
+            
+            if(!elementoBtn.classList.contains('bg-slate-800')){
+                elementoBtn.className = "cat-card flex flex-col items-center justify-center w-20 h-20 bg-blue-600 text-white rounded-2xl shadow-sm border border-blue-600 transition-all cursor-pointer flex-shrink-0 transform active:scale-95";
+            }
+            
+            let textoActivo = elementoBtn.querySelector('span:nth-child(2)'); if(textoActivo) textoActivo.className = "text-[10px] font-black uppercase tracking-wider"; 
+            renderizarDirectorio();
+        }
+
+        function filtrarNegocios() { textoBusqueda = document.getElementById('input-buscador').value.toLowerCase().trim(); renderizarDirectorio(); }
+
+        function renderizarDirectorio() {
+            let favoritos = obtenerFavoritos(); const contenedor = document.getElementById('contenedor-negocios'); contenedor.innerHTML = "";
+            let negociosFiltrados = negociosData.filter(negocio => { return (categoriaActiva === 'todos' || negocio.categoria === categoriaActiva) && (negocio.nombre.toLowerCase().includes(textoBusqueda) || negocio.desc.toLowerCase().includes(textoBusqueda)); });
+
+            if (negociosFiltrados.length === 0) return contenedor.innerHTML = `<div class="bg-white p-8 rounded-3xl text-center shadow-sm border border-slate-200"><span class="text-4xl">🔍</span><h4 class="font-bold text-slate-700 text-sm mt-2">No encontramos resultados</h4></div>`;
+
+            negociosFiltrados.forEach(negocio => {
+                let estaAbierto = estadoLocalesNube[negocio.abiertoKey] !== false; 
+                contenedor.innerHTML += `
+                    <div class="relative">
+                        <button onclick="toggleFavorito(event, '${negocio.id}')" class="absolute top-4 right-4 z-20 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-md border border-slate-100 transition-transform active:scale-90 cursor-pointer"><span class="text-xl">${favoritos.includes(negocio.id) ? '❤️' : '🤍'}</span></button>
+                        <a href="${negocio.link}" class="block bg-white rounded-3xl p-3 shadow-sm border ${estaAbierto ? 'border-slate-100 hover:border-blue-400 hover:shadow-md' : 'border-red-200 opacity-75 bg-slate-50'} transition-all cursor-pointer">
+                            <div class="flex gap-4 items-center">
+                                <div class="w-24 h-24 ${estaAbierto ? negocio.bgClass : 'bg-red-50 border-red-100 grayscale'} rounded-2xl overflow-hidden shrink-0 border flex items-center justify-center bg-white relative"><img src="${negocio.defaultLogo}" class="w-full h-full object-contain p-1" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-5xl\\'>${negocio.fallbackEmoji}</span>';"></div>
+                                <div class="flex-1 pr-8"><h4 class="font-black text-slate-800 leading-tight">${negocio.nombre}</h4><p class="text-xs text-slate-500 font-medium mb-2">${negocio.desc}</p><span class="text-[10px] font-bold ${estaAbierto ? 'text-green-700 bg-green-100' : 'text-red-700 bg-red-100'} px-2.5 py-1 rounded-md">${estaAbierto ? '🟢 Abierto' : '🔴 Cerrado'}</span></div>
+                            </div>
+                        </a>
+                    </div>`;
+            });
+        }
+
+        function renderizarServiciosAgrupados() {
+            const contenedor = document.getElementById('contenido-servicios-agrupados');
+            contenedor.innerHTML = "";
+            let categoriasUnicas = [...new Set(serviciosData.map(s => s.categoriaServicio))];
+            
+            categoriasUnicas.forEach(categoria => {
+                let serviciosDeEstaCategoria = serviciosData.filter(s => s.categoriaServicio === categoria);
+                let htmlCategoria = `<div class="mb-6"><h4 class="font-black text-slate-800 text-sm mb-3 border-b border-slate-200 pb-1">${categoria}</h4><div class="space-y-3">`;
+                
+                serviciosDeEstaCategoria.forEach(servicio => {
+                    let mensajeWp = encodeURIComponent(`Hola ${servicio.nombre}, los vi en la app PideLocal y me gustaría solicitar sus servicios.`);
+                    htmlCategoria += `
+                        <div class="bg-white rounded-3xl p-3 shadow-sm border border-slate-100 hover:border-blue-400 transition-all flex gap-4 items-center">
+                            <div class="w-16 h-16 ${servicio.bgClass} rounded-2xl overflow-hidden shrink-0 border flex items-center justify-center relative">
+                                <img src="${servicio.defaultLogo}" class="w-full h-full object-contain p-1" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-3xl\\'>${servicio.fallbackEmoji}</span>';">
+                            </div>
+                            <div class="flex-1 pr-2">
+                                <h4 class="font-black text-slate-800 leading-tight text-sm">${servicio.nombre}</h4>
+                                <p class="text-[11px] text-slate-500 font-medium mb-2 leading-tight">${servicio.desc}</p>
+                                <a href="https://wa.me/${servicio.telefono}?text=${mensajeWp}" target="_blank" class="inline-flex bg-[#25D366] hover:bg-green-600 text-white font-black text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-xl items-center gap-1.5 shadow-sm transition-all cursor-pointer">
+                                    <span>💬</span> WhatsApp
+                                </a>
+                            </div>
+                        </div>`;
+                });
+                htmlCategoria += `</div></div>`; 
+                contenedor.innerHTML += htmlCategoria; 
+            });
+        }
+
+        function renderizarFavoritos() {
+            let favoritos = obtenerFavoritos(); let contenedor = document.getElementById('contenedor-favoritos');
+            if (favoritos.length === 0) return contenedor.innerHTML = `<div class="bg-white p-8 rounded-3xl text-center shadow-sm border border-slate-200"><span class="text-4xl">💔</span><h4 class="font-bold text-slate-700 text-sm mt-2">No tienes favoritos aún</h4></div>`;
+            contenedor.innerHTML = "";
+            favoritos.forEach(id => {
+                let negocio = negociosData.find(n => n.id === id); if (!negocio) return; let estaAbierto = estadoLocalesNube[negocio.abiertoKey] !== false;
+                contenedor.innerHTML += `
+                    <div class="relative">
+                        <button onclick="toggleFavorito(event, '${negocio.id}')" class="absolute top-4 right-4 z-20 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-md border border-slate-100 transition-transform active:scale-90 cursor-pointer"><span class="text-xl">❤️</span></button>
+                        <a href="${negocio.link}" class="block bg-white rounded-3xl p-3 shadow-sm border border-slate-100 hover:border-blue-400 transition-all cursor-pointer">
+                            <div class="flex gap-4 items-center">
+                                <div class="w-24 h-24 ${negocio.bgClass} rounded-2xl overflow-hidden shrink-0 border flex items-center justify-center bg-white relative"><img src="${negocio.defaultLogo}" class="w-full h-full object-contain p-1" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\\'text-5xl\\'>${negocio.fallbackEmoji}</span>';"></div>
+                                <div class="flex-1 pr-8"><h4 class="font-black text-slate-800 leading-tight">${negocio.nombre}</h4><p class="text-xs text-slate-500 font-medium mb-2">${negocio.desc}</p><span class="text-[10px] font-bold ${estaAbierto ? 'text-green-700 bg-green-100' : 'text-red-700 bg-red-100'} px-2.5 py-1 rounded-md">${estaAbierto ? '🟢 Abierto' : '🔴 Cerrado'}</span></div>
+                            </div>
+                        </a>
+                    </div>`;
+            });
+        }
+
+        function renderizarMisPedidos() {
+            miTelefonoLimpio = (localStorage.getItem('mi_telefono_cliente') || "").trim();
+            const contenedor = document.getElementById('contenedor-mis-pedidos');
+            let ahora = Date.now();
+
+            let misPedidos = pedidosNube.filter(pedido => {
+                if (!pedido.telefono || pedido.telefono.trim() !== miTelefonoLimpio) return false;
+                if (pedido.estado && pedido.estado.includes("Entregado")) { if (pedido.tiempoEntrega && (ahora - parseInt(pedido.tiempoEntrega) > 60000)) return false; }
+                return true;
+            });
+
+            if (!miTelefonoLimpio || miTelefonoLimpio === "" || misPedidos.length === 0) return contenedor.innerHTML = `<div class="bg-white p-8 rounded-3xl text-center shadow-sm border border-slate-200"><span class="text-4xl">🛒</span><h4 class="font-bold text-slate-700 text-sm mt-2">No tienes pedidos activos</h4><p class="text-xs text-slate-400">Tus pedidos aparecerán automáticamente aquí.</p></div>`;
+
+            contenedor.innerHTML = "";
+            misPedidos.slice().reverse().forEach(pedido => {
+                let colorEstado = "bg-yellow-100 text-yellow-800 border-yellow-300";
+                if (pedido.estado !== "Pendiente ⏳" && !pedido.estado.includes("Entregado")) colorEstado = "bg-blue-100 text-blue-800 border-blue-300";
+                if (pedido.estado.includes("Entregado")) colorEstado = "bg-green-100 text-green-800 border-green-300";
+
+                let seccionRepartidor = "";
+                if (pedido.repartidorAsignado && pedido.repartidorAsignado !== "" && (pedido.estado.includes("En Camino") || pedido.estado.includes("Asignado"))) {
+                    let nombreRep = pedido.repartidorAsignado; 
+                    let telRep = pedido.repartidorTel || "3113944431"; 
+                    let mensajeWp = encodeURIComponent(`Hola ${nombreRep}, te escribo por mi pedido de ${pedido.tienda}.`);
+                    seccionRepartidor = `
+                        <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl flex items-center justify-between gap-2 mt-2">
+                            <div class="flex items-center gap-2"><span class="text-2xl">🛵</span><div><span class="text-[10px] font-bold text-emerald-700 block uppercase tracking-wider">Repartidor Asignado</span><span class="font-black text-slate-900 text-sm">${nombreRep}</span></div></div>
+                            <a href="https://wa.me/52${telRep}?text=${mensajeWp}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-md cursor-pointer"><span>💬</span> Hablarle</a>
+                        </div>`;
+                }
+
+                contenedor.innerHTML += `
+                    <div class="bg-white p-4 rounded-3xl shadow-sm border border-slate-200 space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <div class="flex items-center gap-2"><span class="text-xl">${pedido.emoji || '🍽️'}</span><div><h4 class="font-black text-slate-800 text-sm">${pedido.tienda}</h4><span class="text-[10px] font-bold text-slate-400">${pedido.hora}</span></div></div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-black border ${colorEstado}">${pedido.estado}</span>
+                        </div>
+                        <div class="text-xs text-slate-600 space-y-1"><p class="font-bold text-slate-700 uppercase text-[9px] tracking-wider">Productos:</p>${pedido.detalleItems}</div>
+                        ${seccionRepartidor}
+                        <div class="flex justify-between items-center pt-2 border-t border-slate-100 text-xs"><span class="font-bold text-slate-500">Total pagado:</span><span class="font-black text-blue-600 text-sm">$${pedido.total}</span></div>
+                    </div>`;
+            });
+        }
+
+        // ==========================================
+        // SISTEMA DE CORTINA DE LANZAMIENTO CORREGIDO
+        // ==========================================
+        const urlParamsLanzamiento = new URLSearchParams(window.location.search);
+        const esCreador = urlParamsLanzamiento.get('modo') === 'creador';
+
+        db.ref('sistema/lanzamiento').on('value', snap => {
+            let config = snap.val();
+            
+            // CORRECCIÓN VITAL: Si config no existe o 'publico' no está definido como true, asumimos que es falso (está cerrado).
+            let esPublico = (config && config.publico === true) ? true : false;
+            let fechaMeta = (config && config.fechaMeta) ? config.fechaMeta : "Oct 20, 2026 20:00:00";
+            
+            const cortina = document.getElementById('pantalla-lanzamiento');
+            cortina.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
+
+            // Si esPublico es falso y no eres el creador, mostramos la cortina
+            if (esPublico === false && !esCreador) {
+                cortina.classList.remove('hidden');
+                cortina.classList.add('flex');
+                document.body.classList.add('overflow-hidden', 'fixed', 'w-full', 'h-full');
+                document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1e3a8a');
+                iniciarContador(fechaMeta);
+            } else {
+                cortina.classList.add('hidden');
+                cortina.classList.remove('flex');
+                document.body.classList.remove('overflow-hidden', 'fixed', 'w-full', 'h-full');
+                document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f8fafc');
+            }
+        });
+
+        let intervaloContador;
+        function iniciarContador(fechaMeta) {
+            clearInterval(intervaloContador);
+            const countDownDate = new Date(fechaMeta).getTime();
+            
+            intervaloContador = setInterval(function() {
+                const now = new Date().getTime();
+                const distance = countDownDate - now;
+                
+                if (distance < 0) {
+                    clearInterval(intervaloContador);
+                    return; 
+                }
+                
+                document.getElementById('count-dias').innerText = Math.floor(distance / (1000 * 60 * 60 * 24)).toString().padStart(2, '0');
+                document.getElementById('count-horas').innerText = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)).toString().padStart(2, '0');
+                document.getElementById('count-min').innerText = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60)).toString().padStart(2, '0');
+            }, 1000);
+        }
+
+        // ==========================================
+        // INSTALADOR PWA (BOTÓN AÑADIR A INICIO)
+        // ==========================================
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+        });
+
+        document.getElementById('btn-instalar-app').addEventListener('click', async () => {
+            const isIos = () => {
+                const userAgent = window.navigator.userAgent.toLowerCase();
+                return /iphone|ipad|ipod/.test(userAgent);
+            };
+
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                deferredPrompt = null;
+            } else if (isIos()) {
+                Swal.fire({
+                    title: '📱 Instalar en iPhone',
+                    html: 'Toca el ícono de <b>Compartir</b> <span class="text-xl">⏍</span> en tu navegador (arriba o abajo) y selecciona <br><br><b>"Agregar a inicio"</b> <span class="text-xl">➕</span>',
+                    icon: 'info',
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-3xl' }
+                });
+            } else {
+                Swal.fire({
+                    title: 'Abre en Chrome 🌐',
+                    text: 'Para instalarla directamente, abre este enlace en Google Chrome. Si ya estás ahí, toca los 3 puntitos (⋮) arriba a la derecha y elige "Agregar a la pantalla principal".',
+                    icon: 'warning',
+                    confirmButtonColor: '#3b82f6',
+                    customClass: { popup: 'rounded-3xl' }
+                });
+            }
+        });
+    </script>
+</body> 
+</html>

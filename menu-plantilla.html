@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Menú - PideLocal</title>
+    
+    <!-- ETIQUETAS PARA QUE SE VEA COMO APP NATIVA A PANTALLA COMPLETA -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="PideLocal">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0e7490">
+    <link rel="manifest" href="manifest.json">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- LIBRERÍAS DE FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <!-- NUEVA: LIBRERÍA DE MENSAJERÍA AÑADIDA -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+        body { font-family: 'Fredoka', sans-serif; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-cyan-50 via-sky-50 to-blue-50 text-slate-800 min-h-screen pb-32 relative overflow-x-hidden">
+
+    <div id="banner-cerrado" class="hidden bg-red-600 text-white text-center py-2 px-4 text-xs font-black uppercase tracking-wider fixed top-0 w-full z-50 shadow-md">
+        🔴 ¡Este local está Cerrado temporalmente! No se pueden enviar pedidos.
+    </div>
+
+    <header class="bg-gradient-to-r from-cyan-700 to-blue-600 text-white h-16 sticky top-0 z-40 shadow-md rounded-b-3xl border-b-[3px] border-cyan-300">
+        <div class="max-w-2xl mx-auto px-4 h-full flex justify-between items-center relative">
+            <button onclick="window.location.href='index.html'" class="text-white text-2xl font-bold cursor-pointer p-1">←</button>
+            <div id="titulo-local-header" class="font-black text-lg text-center flex-1 ml-2 tracking-wide">Cargando negocio...</div>
+            <button onclick="abrirCarrito()" class="relative bg-white text-cyan-700 font-extrabold px-4 py-2 rounded-2xl flex items-center gap-2 shadow-lg cursor-pointer">
+                <span>🛒</span>
+                <span id="badge-carrito" class="absolute -top-2 -right-2 bg-yellow-400 text-slate-900 text-xs w-6 h-6 rounded-full flex items-center justify-center font-black">0</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-2xl mx-auto p-4 pt-6 relative z-10 space-y-6">
+        
+        <!-- EL SLIDER QUE PEDISTE (MÁS PEQUEÑOS Y CON BOTÓN MÁS VERDE) -->
+        <div id="contenedor-slider-productos" class="hidden">
+            <h2 id="titulo-slider-productos" class="text-cyan-800 font-extrabold text-sm uppercase tracking-widest mb-3 px-1 flex items-center gap-1.5">
+                🔥 Recomendados
+            </h2>
+            <div id="track-slider-productos" class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-4 hide-scrollbar px-1">
+                <!-- Aquí se inyectan dinámicamente -->
+            </div>
+        </div>
+
+        <div class="bg-white/60 backdrop-blur-sm p-4 rounded-3xl shadow-sm border border-white/50 mt-4">
+            <h2 class="text-cyan-800 font-extrabold uppercase tracking-widest mb-2 flex items-center gap-2 text-sm border-b-2 border-cyan-200 pb-2">
+                <span class="text-xl" id="emoji-menu">🍽️</span> Menú Completo
+            </h2>
+            <div id="lista-inventario"></div>
+        </div>
+    </main>
+
+    <div class="fixed bottom-6 right-6 z-40">
+        <button onclick="verificarPasswordAdmin()" class="bg-slate-900/80 hover:bg-slate-900 text-white p-3 rounded-full shadow-lg cursor-pointer text-lg">⚙️</button>
+    </div>
+
+    <!-- MODAL PARA VER IMAGEN EN GRANDE -->
+    <div id="modal-imagen-visor" class="fixed inset-0 bg-slate-900/95 backdrop-blur-sm z-[60] hidden flex flex-col items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <button onclick="cerrarVisorImagen()" class="absolute top-6 right-6 text-white bg-slate-800/80 hover:bg-slate-700 p-2 rounded-full text-xl w-10 h-10 flex items-center justify-center backdrop-blur-md cursor-pointer z-50 shadow-lg">✕</button>
+        <div class="w-full max-w-md relative scale-95 transition-transform duration-300 transform" id="contenido-visor-imagen">
+            <img id="visor-img-src" src="" class="w-full h-auto max-h-[60vh] object-contain rounded-3xl shadow-2xl bg-black">
+            <div class="bg-white p-5 rounded-3xl mt-4 shadow-2xl text-center border-b-4 border-cyan-500">
+                <h3 id="visor-img-titulo" class="font-black text-slate-800 text-xl"></h3>
+                <p id="visor-img-desc" class="text-slate-500 text-sm mt-2 font-medium"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-carrito" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-50 w-full max-w-lg rounded-3xl border border-cyan-200 flex flex-col shadow-2xl max-h-[90vh]">
+            <div class="flex justify-between items-center border-b border-slate-200 bg-white p-4 rounded-t-3xl shrink-0">
+                <h3 class="text-xl font-black uppercase text-slate-800">🛒 Tu Orden</h3>
+                <button onclick="cerrarCarrito()" class="text-slate-400 hover:text-red-500 text-2xl font-bold bg-slate-100 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-4 overflow-y-auto flex-1 space-y-5">
+                <div id="items-carrito" class="space-y-3"><p class="text-center text-slate-400 py-4 font-medium">Tu carrito está vacío 🥺</p></div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-2 text-sm">
+                    <div class="flex justify-between text-slate-600 font-semibold"><span>Subtotal:</span><span id="subtotal-carrito">\$0</span></div>
+                    <div class="flex justify-between text-slate-600 font-semibold"><span>Costo envío:</span><span class="text-slate-800 font-bold">+\$30</span></div>
+                    <div class="flex justify-between text-slate-600 font-semibold"><span>Tarifa App:</span><span class="text-cyan-700 font-bold">+\$5</span></div>
+                    <div class="flex justify-between items-center pt-2 border-t border-slate-100 text-lg font-black"><span class="text-slate-800">Total:</span><span id="total-carrito" class="text-cyan-700 text-2xl">\$0</span></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="bg-cyan-50 p-3 rounded-xl border border-cyan-100">
+                        <label class="block text-xs font-black text-cyan-900 uppercase mb-1">💵 Pago en Efectivo</label>
+                        <input type="number" id="monto-pago" placeholder="¿Con cuánto billete pagarás?" class="w-full bg-white text-cyan-950 p-2.5 rounded-lg border border-cyan-200 font-bold text-sm">
+                    </div>
+                    <div class="space-y-3">
+                        <input type="text" id="nombre-cliente" placeholder="Tu Nombre" class="w-full bg-slate-50 p-3 rounded-xl border border-slate-200 text-sm font-semibold">
+                        <input type="tel" id="telefono-cliente" placeholder="Tu Teléfono (OBLIGATORIO)" class="w-full bg-slate-50 p-3 rounded-xl border border-cyan-200 text-sm font-bold text-cyan-950">
+                        <div class="bg-white text-slate-800 p-4 rounded-2xl border border-slate-200 space-y-3 shadow-sm">
+                            <span class="text-xs font-black uppercase text-cyan-800">📍 ¿A dónde lo llevamos?</span>
+                            <div id="contenedor-gps-interactivo"><button type="button" onclick="obtenerUbicacionGPS()" class="w-full py-3.5 bg-cyan-700 hover:bg-cyan-600 text-white font-black rounded-xl text-xs transition shadow flex items-center justify-center gap-2 cursor-pointer"><span>🎯</span> Usar mi GPS</button></div>
+                            <input type="hidden" id="coord-lat"><input type="hidden" id="coord-lng">
+                            <textarea id="direccion-cliente" placeholder="Referencias de tu domicilio..." rows="2" class="w-full bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs font-semibold"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-white border-t border-slate-200 shrink-0 rounded-b-3xl">
+                <button onclick="enviarPedidoDirecto()" id="btn-enviar-pedido" class="w-full py-3.5 bg-cyan-700 hover:bg-cyan-600 text-white font-black rounded-2xl text-base shadow-lg cursor-pointer transition-all">🚀 Realizar Pedido</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const localId = urlParams.get('local') || 'mariscos-el-zurdo';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAoIRl4xoeU4ykgg2cdJNWcLMJWCsnq3no",
+            authDomain: "pidelocal-7ac2c.firebaseapp.com",
+            databaseURL: "https://pidelocal-7ac2c-default-rtdb.firebaseio.com",
+            projectId: "pidelocal-7ac2c",
+            storageBucket: "pidelocal-7ac2c.firebasestorage.app",
+            messagingSenderId: "356829889779",
+            appId: "1:356829889779:web:1dd6ba2087f4cf5b1a6386"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let carrito = []; let menuItemsGlobal = []; let tiendaAbierta = true;
+        let nombreNegocioActual = "Negocio"; let emojiNegocioActual = "🍽️";
+        const PASSWORD_ADMIN = "1234";
+
+        db.ref('locales_directorio/' + localId).on('value', (snap) => {
+            let data = snap.val();
+            if (data) {
+                nombreNegocioActual = data.nombre; emojiNegocioActual = data.fallbackEmoji || "🍽️";
+                document.getElementById('titulo-local-header').innerText = `${data.nombre} ${emojiNegocioActual}`;
+            }
+        });
+
+        db.ref(`locales/local_abierto_${localId}`).on('value', (snapshot) => {
+            let abierto = snapshot.val(); 
+            if (abierto === null) abierto = true; 
+            tiendaAbierta = abierto; 
+            
+            document.getElementById('banner-cerrado').classList.toggle('hidden', abierto);
+            
+            const btnPedir = document.getElementById('btn-enviar-pedido');
+            if(!abierto) { 
+                btnPedir.disabled = true; 
+                btnPedir.classList.replace('bg-cyan-700', 'bg-slate-400'); 
+                btnPedir.innerText = "Local Cerrado 🚫"; 
+            } else { 
+                btnPedir.disabled = false; 
+                btnPedir.classList.replace('bg-slate-400', 'bg-cyan-700'); 
+                btnPedir.innerText = "🚀 Realizar Pedido"; 
+            }
+        });
+
+        db.ref('titulo_seccion_deslizable/' + localId).on('value', snap => {
+            document.getElementById('titulo-slider-productos').innerText = `🔥 ${snap.val() || "Recomendados"}`;
+        });
+
+        db.ref('productos_deslizables/' + localId).on('value', snap => {
+            let prods = snap.val();
+            let cont = document.getElementById('contenedor-slider-productos');
+            let track = document.getElementById('track-slider-productos');
+            if(!prods) { cont.classList.add('hidden'); return; }
+            cont.classList.remove('hidden'); track.innerHTML = '';
+            
+            Object.entries(prods).forEach(([key, p]) => {
+                let safeDesc = p.desc ? p.desc.replace(/'/g, "\\'").replace(/"/g, '&quot;') : '';
+                track.innerHTML += `
+                    <div class="snap-start shrink-0 w-[125px] sm:w-[140px] bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden flex flex-col relative pb-9">
+                        <div class="w-full aspect-square bg-slate-100 cursor-pointer relative group" onclick="abrirVisorImagen('${p.url}', '${p.nombre}', '${safeDesc}')">
+                            <img src="${p.url}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" onerror="this.src='https://images.unsplash.com/photo-1551218808-94e220e084d2?w=600&auto=format&fit=crop&q=80'">
+                            <div class="absolute inset-0 bg-slate-900/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><span class="text-white text-3xl font-black drop-shadow-md">👁️</span></div>
+                        </div>
+                        <div class="px-2 pt-2 flex flex-col">
+                            <p class="text-[11px] font-black text-slate-800 leading-tight truncate">${p.nombre}</p>
+                            ${p.desc ? `<p class="text-[9px] text-slate-500 leading-tight line-clamp-2 mt-0.5">\${p.desc}</p>` : ''}
+                            <p class="text-cyan-700 font-black text-sm mt-1">$${p.precio}</p>
+                        </div>
+                        <button onclick="agregarAlCarritoEspecial('${key}', '${p.nombre}', ${p.precio})" class="absolute bottom-2 right-2 bg-emerald-600 text-white w-7 h-7 rounded-full font-black text-lg flex items-center justify-center shadow-lg hover:bg-emerald-500 transition-colors cursor-pointer z-10">+</button>
+                    </div>`;
+            });
+        });
+
+        function abrirVisorImagen(url, titulo, desc) {
+            const modal = document.getElementById('modal-imagen-visor'); const contenido = document.getElementById('contenido-visor-imagen');
+            document.getElementById('visor-img-src').src = url; document.getElementById('visor-img-titulo').innerText = titulo;
+            document.getElementById('visor-img-desc').innerText = desc || ''; document.getElementById('visor-img-desc').style.display = desc ? 'block' : 'none';
+            modal.classList.remove('hidden'); setTimeout(() => { modal.classList.remove('opacity-0'); contenido.classList.remove('scale-95'); contenido.classList.add('scale-100'); }, 10);
+        }
+        function cerrarVisorImagen() {
+            const modal = document.getElementById('modal-imagen-visor'); const contenido = document.getElementById('contenido-visor-imagen');
+            modal.classList.add('opacity-0'); contenido.classList.remove('scale-100'); contenido.classList.add('scale-95'); setTimeout(() => { modal.classList.add('hidden'); }, 300);
+        }
+        function obtenerUbicacionGPS() {
+            const contenedorGps = document.getElementById('contenedor-gps-interactivo');
+            if (!navigator.geolocation) return Swal.fire({ icon: 'error', title: 'GPS no compatible' });
+            contenedorGps.innerHTML = `<div class="w-full py-3 bg-cyan-50 border border-cyan-200 text-cyan-800 font-bold rounded-xl text-xs flex items-center justify-center gap-2 animate-pulse"><span>📡</span> Buscando...</div>`;
+            navigator.geolocation.getCurrentPosition((position) => {
+                document.getElementById('coord-lat').value = position.coords.latitude; document.getElementById('coord-lng').value = position.coords.longitude;
+                contenedorGps.innerHTML = `<div class="w-full p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-black text-emerald-800">✅ GPS fijado</span><button type="button" onclick="obtenerUbicacionGPS()" class="text-[10px] font-bold text-cyan-700 underline cursor-pointer">Cambiar</button></div></div>`;
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Fijado!', showConfirmButton: false, timer: 1200 });
+            }, () => { contenedorGps.innerHTML = `<button type="button" onclick="obtenerUbicacionGPS()" class="w-full py-3.5 bg-red-600 text-white font-black rounded-xl text-xs">⚠️ Reintentar GPS</button>`; }, { enableHighAccuracy: true });
+        }
+
+        db.ref(`menus/${localId}`).on('value', (snapshot) => { let datosMenu = snapshot.val(); menuItemsGlobal = datosMenu ? (Array.isArray(datosMenu) ? datosMenu : Object.values(datosMenu)) : []; renderizarMenu(menuItemsGlobal); });
+        
+        // ==========================================
+        // CÓDIGO ACTUALIZADO PARA VALIDAR CONTRASEÑA, REGISTRAR NOTIFICACIONES Y REDIRIGIR AL ADMIN
+        // ==========================================
+        async function verificarPasswordAdmin() { 
+            const { value: password } = await Swal.fire({ 
+                title: 'Acceso Admin', 
+                input: 'password', 
+                showCancelButton: true, 
+                confirmButtonColor: '#0e7490' 
+            }); 
+
+            if (password === PASSWORD_ADMIN) {
+                // ANTES DE REDIRIGIR, REGISTRAMOS EL DISPOSITIVO PARA NOTIFICACIONES
+                try {
+                    const messaging = firebase.messaging();
+                    const permiso = await Notification.requestPermission();
+                    
+                    if (permiso === 'granted') {
+                        // Generamos el token de este dispositivo
+                        const token = await messaging.getToken({ 
+                            vapidKey: 'BNtMYBG_woPoNft532XOyQvGo5rJOf5BjHqbasaMRiUiZSs5SsbRM4f9-UkVaKZd2tI65ITYl7XcbzVGD3A5Tc0' 
+                        });
+
+                        // GUARDAMOS EL TOKEN EN LA BASE DE DATOS DEL LOCAL
+                        await db.ref('tokens_admin/' + localId).set({
+                            token: token,
+                            fecha_registro: new Date().toISOString()
+                        });
+                        console.log("Token de Admin registrado correctamente para:", localId);
+                    } else {
+                        console.log("El admin no dio permiso para notificaciones.");
+                        // Opcional: Podrías poner un Swal.fire aquí advirtiendo que no le sonarán los pedidos
+                    }
+                } catch (error) {
+                    console.error("Error configurando notificaciones de admin:", error);
+                }
+
+                // AHORA SÍ, LO MANDAMOS A SU PANEL
+                window.location.href = `admin-plantilla.html?local=${localId}`; 
+            } else if (password) {
+                Swal.fire({ icon: 'error', title: 'Contraseña Incorrecta' });
+            }
+        }
+        
+        function renderizarMenu(menuItems) {
+            const contenedor = document.getElementById('lista-inventario'); contenedor.innerHTML = ""; let categoriasUnicas = [...new Set(menuItems.map(item => item.categoria || 'General'))];
+            categoriasUnicas.forEach(categoria => {
+                let itemsDeCategoria = menuItems.filter(item => (item.categoria || 'General') === categoria && item.disponible !== false);
+                if (itemsDeCategoria.length > 0) {
+                    contenedor.innerHTML += `<div class="mt-8 mb-4"><h3 class="bg-cyan-700 text-white font-black text-[11px] uppercase tracking-[0.2em] py-2 px-4 rounded-xl inline-block shadow-md">${categoria}</h3></div>`;
+                    let itemsHtml = '<div class="space-y-3">';
+                    itemsDeCategoria.forEach(item => {
+                        itemsHtml += `<div class="bg-white p-4 rounded-2xl shadow-sm border flex justify-between items-center gap-4"><div><h3 class="font-extrabold text-slate-800 text-sm">${item.nombre}</h3><p class="text-xs text-slate-500">${item.desc || ''}</p><p class="text-cyan-700 font-black text-sm mt-1">$${item.precio}</p></div><button onclick="agregarAlCarrito(${item.id})" class="bg-emerald-600 text-white font-extrabold w-10 h-10 rounded-xl text-xl cursor-pointer shadow-sm shrink-0 hover:bg-emerald-500">+</button></div>`;
+                    });
+                    contenedor.innerHTML += itemsHtml + '</div>';
+                }
+            });
+        }
+
+        function agregarAlCarritoEspecial(id, nombre, precio) {
+            if(!tiendaAbierta) return Swal.fire({ toast: true, position: 'top', icon: 'error', title: '¡Local cerrado!', showConfirmButton: false, timer: 2000 });
+            let existe = carrito.find(p => p.cartItemId === id); if (existe) existe.cantidad++; else carrito.push({ id, nombre, precio, cantidad: 1, cartId: Date.now(), cartItemId: id, opcionSeleccionada: "" });
+            actualizarCarritoUI(); Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Agregado!', showConfirmButton: false, timer: 900 });
+        }
+
+        async function agregarAlCarrito(id) {
+            if(!tiendaAbierta) return Swal.fire({ toast: true, position: 'top', icon: 'error', title: '¡Local cerrado!', showConfirmButton: false, timer: 2000 });
+            let prod = menuItemsGlobal.find(p => p.id === id); let seleccionOpcion = "";
+            
+            if (prod.opciones) {
+                let swalConfig = { title: prod.opciones.titulo || 'Opciones', showCancelButton: true, confirmButtonText: 'Agregar 🛒', confirmButtonColor: '#0e7490' };
+                let htmlOpciones = '<div class="text-left space-y-3 mt-4 px-4">';
+                
+                prod.opciones.valores.forEach((val) => { 
+                    let inputType = prod.opciones.tipo === 'radio' ? 'radio' : 'checkbox'; 
+                    htmlOpciones += `<label class="flex items-center gap-3 text-sm font-medium p-2 bg-slate-50 border rounded-lg cursor-pointer"><input type="${inputType}" ${inputType==='radio'?'name="sw" class="swal2-radio-custom"':'class="swal2-checkbox-custom"'} value="${val}"> ${val}</label>`; 
+                });
+                
+                swalConfig.html = htmlOpciones + '</div>';
+                swalConfig.preConfirm = () => {
+                    if (prod.opciones.tipo === 'radio') { 
+                        let sel = document.querySelector('.swal2-radio-custom:checked'); 
+                        if (!sel) { Swal.showValidationMessage('Selecciona una opción'); return false; } 
+                        return sel.value; 
+                    } else { 
+                        let sels = Array.from(document.querySelectorAll('.swal2-checkbox-custom:checked')).map(cb => cb.value); 
+                        
+                        let min = prod.opciones.minimo || 1;
+                        let max = prod.opciones.maximo || 99;
+
+                        if (sels.length < min) { 
+                            Swal.showValidationMessage(`Selecciona al menos ${min} opción(es)`); 
+                            return false; 
+                        }
+                        if (sels.length > max) { 
+                            Swal.showValidationMessage(`Selecciona máximo ${max} opción(es)`); 
+                            return false; 
+                        }
+                        return sels.join(' y '); 
+                    }
+                };
+                
+                const { value: eleccion } = await Swal.fire(swalConfig); 
+                if (!eleccion) return; 
+                seleccionOpcion = eleccion;
+            }
+            
+            let cartItemId = seleccionOpcion ? `${id}-${seleccionOpcion}` : id; let existe = carrito.find(p => p.cartItemId === cartItemId);
+            if (existe) existe.cantidad++; else carrito.push({ ...prod, cantidad: 1, cartId: Date.now(), cartItemId: cartItemId, opcionSeleccionada: seleccionOpcion });
+            actualizarCarritoUI(); Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Agregado!', showConfirmButton: false, timer: 900 });
+        }
+
+        function actualizarCarritoUI() {
+            document.getElementById('badge-carrito').innerText = carrito.reduce((s, i) => s + i.cantidad, 0); const contenedor = document.getElementById('items-carrito');
+            if (carrito.length === 0) { contenedor.innerHTML = `<p class="text-center text-slate-400 py-4 font-medium">Tu carrito está vacío 🥺</p>`; document.getElementById('subtotal-carrito').innerText = "\$0"; document.getElementById('total-carrito').innerText = "\$0"; return; }
+            contenedor.innerHTML = ""; let subtotal = 0;
+            carrito.forEach(i => { subtotal += i.precio * i.cantidad; let textOp = i.opcionSeleccionada ? `<span class="block text-[10px] text-slate-500 ml-4 font-semibold uppercase">👉 ${i.opcionSeleccionada}</span>` : ''; contenedor.innerHTML += `<div class="bg-white border p-3 rounded-xl flex justify-between items-center text-xs"><div class="flex-1 pr-2"><b>${i.cantidad}x</b> ${i.nombre}${textOp}</div><div class="font-black text-cyan-700 whitespace-nowrap">$${i.precio * i.cantidad}</div></div>`; });
+            document.getElementById('subtotal-carrito').innerText = `$${subtotal}`; document.getElementById('total-carrito').innerText = `$${subtotal + 30 + 5}`;
+        }
+
+        function abrirCarrito() { document.getElementById('modal-carrito').classList.remove('hidden'); } function cerrarCarrito() { document.getElementById('modal-carrito').classList.add('hidden'); }
+        
+        function enviarPedidoDirecto() {
+            if(!tiendaAbierta) return; 
+            let nombre = document.getElementById('nombre-cliente').value.trim(); let tel = document.getElementById('telefono-cliente').value.trim(); if (!nombre || !tel || carrito.length === 0) return Swal.fire({ icon: 'warning', title: 'Faltan datos' });
+            let referencias = document.getElementById('direccion-cliente').value.trim(); let lat = document.getElementById('coord-lat').value; let lng = document.getElementById('coord-lng').value;
+            let dirFinal = referencias || "Sin referencias"; let mapaLink = lat && lng ? `https://maps.google.com/?q=${lat},${lng}` : ""; if(mapaLink) dirFinal += " (📍 GPS exacto)";
+            let sub = carrito.reduce((s, i) => s + (i.precio * i.cantidad), 0); let itemsHtml = ""; carrito.forEach(i => itemsHtml += `• ${i.cantidad}x ${i.nombre}${i.opcionSeleccionada ? ` (\${i.opcionSeleccionada})`:''} ($${i.precio * i.cantidad})<br>`);
+            
+            let total = sub + 30 + 5;
+            let nuevoPedido = { idPedido: Date.now(), tienda: nombreNegocioActual, emoji: emojiNegocioActual, cliente: nombre, telefono: tel, direccion: dirFinal, mapaUrl: mapaLink, pagoCon: document.getElementById('monto-pago').value ? `$${document.getElementById('monto-pago').value}` : "Efectivo", total: total, detalleItems: itemsHtml + `<span class="text-[10px] text-slate-500">+ Envío: $30 | Tarifa App: $5</span>`, hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), estado: "Pendiente ⏳" };
+            db.ref('pedidos').push(nuevoPedido).then(() => { carrito = []; actualizarCarritoUI(); cerrarCarrito(); Swal.fire({ icon: 'success', title: '¡Pedido Enviado! 🚀', confirmButtonColor: '#0e7490' }).then(() => window.location.href = "index.html"); });
+        }
+    </script>
+</body>
+</html>

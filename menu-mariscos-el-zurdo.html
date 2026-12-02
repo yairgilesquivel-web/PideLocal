@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mariscos El Zurdo - Menú</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- LIBRERÍAS DE FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+        body { font-family: 'Fredoka', sans-serif; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-cyan-50 via-sky-50 to-blue-50 text-slate-800 min-h-screen pb-32 relative overflow-x-hidden">
+
+    <div id="banner-cerrado" class="hidden bg-red-600 text-white text-center py-2 px-4 text-xs font-black uppercase tracking-wider fixed top-0 w-full z-50 shadow-md">
+        🔴 ¡Mariscos El Zurdo está Cerrado temporalmente! No se pueden enviar pedidos.
+    </div>
+
+    <header class="bg-gradient-to-r from-cyan-700 to-blue-600 text-white h-16 sticky top-0 z-40 shadow-md rounded-b-3xl border-b-[3px] border-cyan-300">
+        <div class="max-w-2xl mx-auto px-4 h-full flex justify-between items-center relative">
+            <button onclick="window.location.href='index.html'" class="text-white text-2xl font-bold cursor-pointer p-1">←</button>
+            <div class="font-black text-lg text-center flex-1 ml-2 tracking-wide">Mariscos El Zurdo 🦐</div>
+            <button onclick="abrirCarrito()" class="relative bg-white text-cyan-700 font-extrabold px-4 py-2 rounded-2xl flex items-center gap-2 shadow-lg cursor-pointer">
+                <span>🛒</span>
+                <span id="badge-carrito" class="absolute -top-2 -right-2 bg-yellow-400 text-slate-900 text-xs w-6 h-6 rounded-full flex items-center justify-center font-black">0</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-2xl mx-auto p-4 pt-6 relative z-10 space-y-6">
+        
+        <!-- CARRUSEL DE FOTOS DEL NEGOCIO -->
+        <div id="contenedor-carrusel-negocio" class="relative overflow-hidden rounded-3xl shadow-md h-40 sm:h-48 bg-slate-200 border border-cyan-200 hidden">
+            <div id="carrusel-negocio-track" class="flex transition-transform duration-500 ease-in-out h-full w-full"></div>
+            <div id="carrusel-negocio-dots" class="absolute bottom-2 left-0 right-0 flex justify-center gap-1.5 z-10 pointer-events-none"></div>
+        </div>
+
+        <div class="bg-white/60 backdrop-blur-sm p-4 rounded-3xl shadow-sm border border-white/50">
+            <h2 class="text-cyan-800 font-extrabold uppercase tracking-widest mb-2 flex items-center gap-2 text-sm border-b-2 border-cyan-200 pb-2">
+                <span class="text-xl">🦐</span> Menú en Vivo
+            </h2>
+            <div id="lista-inventario"></div>
+        </div>
+    </main>
+
+    <div class="fixed bottom-6 right-6 z-40">
+        <button onclick="verificarPasswordAdmin()" class="bg-slate-900/80 hover:bg-slate-900 text-white p-3 rounded-full shadow-lg cursor-pointer text-lg">⚙️</button>
+    </div>
+
+    <!-- MODAL DEL CARRITO CON BOTÓN DE VER UBICACIÓN EN MAPA -->
+    <div id="modal-carrito" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-50 w-full max-w-lg rounded-3xl border border-cyan-200 flex flex-col shadow-2xl max-h-[90vh]">
+            
+            <div class="flex justify-between items-center border-b border-slate-200 bg-white p-4 rounded-t-3xl shrink-0">
+                <h3 class="text-xl font-black uppercase text-slate-800">🛒 Tu Orden</h3>
+                <button onclick="cerrarCarrito()" class="text-slate-400 hover:text-red-500 text-2xl font-bold bg-slate-100 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+
+            <div class="p-4 overflow-y-auto flex-1 space-y-5">
+                <div id="items-carrito" class="space-y-3">
+                    <p class="text-center text-slate-400 py-4 font-medium">Tu carrito está vacío 🥺</p>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-2 text-sm">
+                    <div class="flex justify-between text-slate-600 font-semibold"><span>Subtotal productos:</span><span id="subtotal-carrito">\$0</span></div>
+                    <div class="flex justify-between text-slate-600 font-semibold"><span>Costo de envío:</span><span class="text-slate-800 font-bold">+\$30</span></div>
+                    <div class="flex justify-between text-slate-600 font-semibold"><span>Tarifa de servicio de la App:</span><span class="text-cyan-700 font-bold">+\$5</span></div>
+                    <div class="flex justify-between items-center pt-2 border-t border-slate-100 text-lg font-black"><span class="text-slate-800">Total a pagar:</span><span id="total-carrito" class="text-cyan-700 text-2xl">\$0</span></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="bg-cyan-50 p-3 rounded-xl border border-cyan-100">
+                        <label class="block text-xs font-black text-cyan-900 uppercase mb-1">💵 Pago en Efectivo</label>
+                        <input type="number" id="monto-pago" placeholder="¿Con cuánto billete pagarás?" class="w-full bg-white text-cyan-950 p-2.5 rounded-lg border border-cyan-200 font-bold text-sm">
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <input type="text" id="nombre-cliente" placeholder="Tu Nombre Completo" class="w-full bg-slate-50 p-3 rounded-xl border border-slate-200 text-sm font-semibold">
+                        <input type="tel" id="telefono-cliente" placeholder="Tu Teléfono / WhatsApp (OBLIGATORIO)" class="w-full bg-slate-50 p-3 rounded-xl border border-cyan-200 text-sm font-bold text-cyan-950">
+                        
+                        <!-- BLOQUE DE UBICACIÓN CON BOTÓN VER EN MAPA -->
+                        <div class="bg-white text-slate-800 p-4 rounded-2xl border border-slate-200 space-y-3 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-black uppercase text-cyan-800">📍 ¿A dónde lo llevamos?</span>
+                            </div>
+                            
+                            <!-- Contenedor dinámico -->
+                            <div id="contenedor-gps-interactivo">
+                                <button type="button" onclick="obtenerUbicacionGPS()" class="w-full py-3.5 bg-cyan-700 hover:bg-cyan-600 text-white font-black rounded-xl text-xs transition shadow flex items-center justify-center gap-2 cursor-pointer">
+                                    <span>🎯</span> Usar mi ubicación actual (GPS)
+                                </button>
+                            </div>
+                            
+                            <input type="hidden" id="coord-lat">
+                            <input type="hidden" id="coord-lng">
+                            
+                            <textarea id="direccion-cliente" placeholder="Referencias de tu domicilio (Ej. Casa de dos pisos, portón negro...)" rows="2" class="w-full bg-slate-50 text-slate-800 p-3 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-cyan-600"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 bg-white border-t border-slate-200 shrink-0 rounded-b-3xl">
+                <button onclick="enviarPedidoDirecto()" id="btn-enviar-pedido" class="w-full py-3.5 bg-cyan-700 hover:bg-cyan-600 text-white font-black rounded-2xl text-base shadow-lg cursor-pointer transition-all">
+                    🚀 Realizar Pedido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAoIRl4xoeU4ykgg2cdJNWcLMJWCsnq3no",
+            authDomain: "pidelocal-7ac2c.firebaseapp.com",
+            databaseURL: "https://pidelocal-7ac2c-default-rtdb.firebaseio.com",
+            projectId: "pidelocal-7ac2c",
+            storageBucket: "pidelocal-7ac2c.firebasestorage.app",
+            messagingSenderId: "356829889779",
+            appId: "1:356829889779:web:1dd6ba2087f4cf5b1a6386"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let carrito = [];
+        let menuItemsGlobal = []; 
+        let tiendaAbierta = true;
+        let fotosNegocioArray = [];
+        let currentSlideNegocio = 0;
+        const PASSWORD_ADMIN = "1234";
+
+        db.ref('locales/local_abierto_mariscos_el_zurdo').on('value', (snapshot) => {
+            let abierto = snapshot.val();
+            if (abierto === null) abierto = true; 
+            tiendaAbierta = abierto;
+            document.getElementById('banner-cerrado').classList.toggle('hidden', abierto);
+            const btnPedir = document.getElementById('btn-enviar-pedido');
+            if(!abierto) {
+                btnPedir.disabled = true; btnPedir.classList.replace('bg-cyan-700', 'bg-slate-400'); btnPedir.innerText = "Local Cerrado 🚫";
+            } else {
+                btnPedir.disabled = false; btnPedir.classList.replace('bg-slate-400', 'bg-cyan-700'); btnPedir.innerText = "🚀 Realizar Pedido";
+            }
+        });
+
+        // CARRUSEL
+        db.ref('fotos_negocios/mariscos-el-zurdo').on('value', (snapshot) => {
+            let data = snapshot.val();
+            fotosNegocioArray = data ? Object.values(data) : [];
+            inicializarCarruselNegocio();
+        });
+
+        function inicializarCarruselNegocio() {
+            const track = document.getElementById('carrusel-negocio-track');
+            const dots = document.getElementById('carrusel-negocio-dots');
+            const contenedor = document.getElementById('contenedor-carrusel-negocio');
+            if (fotosNegocioArray.length === 0) { contenedor.classList.add('hidden'); return; }
+            contenedor.classList.remove('hidden');
+            track.innerHTML = ''; dots.innerHTML = '';
+            fotosNegocioArray.forEach((foto, index) => {
+                track.innerHTML += `
+                    <div class="min-w-full h-full relative shrink-0 block">
+                        <img src="${foto.url}" class="w-full h-full object-cover object-center" onerror="this.src='https://images.unsplash.com/photo-1551218808-94e220e084d2?w=600&auto=format&fit=crop&q=80'">
+                        ${foto.titulo ? `<div class="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white font-black text-xs shadow-md border border-white/20">✨ \${foto.titulo}</div>` : ''}
+                    </div>`;
+                dots.innerHTML += `<div class="dot-neg w-${index === 0 ? '3' : '1.5'} h-1.5 rounded-full ${index === 0 ? 'bg-white' : 'bg-white/50'} transition-all shadow-sm"></div>`;
+            });
+        }
+
+        function moverCarruselNegocio() {
+            if (fotosNegocioArray.length <= 1) return;
+            currentSlideNegocio = (currentSlideNegocio + 1) % fotosNegocioArray.length;
+            const track = document.getElementById('carrusel-negocio-track');
+            if (track) track.style.transform = `translateX(-${currentSlideNegocio * 100}%)`;
+            document.querySelectorAll('.dot-neg').forEach((dot, index) => {
+                dot.className = index === currentSlideNegocio ? "dot-neg w-3 h-1.5 rounded-full bg-white transition-all shadow-sm" : "dot-neg w-1.5 h-1.5 rounded-full bg-white/50 transition-all shadow-sm";
+            });
+        }
+        setInterval(moverCarruselNegocio, 4000);
+
+        // GPS CON BOTÓN DE "VER EN MAPA"
+        function obtenerUbicacionGPS() {
+            const contenedorGps = document.getElementById('contenedor-gps-interactivo');
+            if (!navigator.geolocation) {
+                return Swal.fire({ icon: 'error', title: 'GPS no compatible', text: 'Tu navegador no soporta geolocalización.' });
+            }
+            
+            contenedorGps.innerHTML = `
+                <div class="w-full py-3 bg-cyan-50 border border-cyan-200 text-cyan-800 font-bold rounded-xl text-xs flex items-center justify-center gap-2 animate-pulse">
+                    <span>📡</span> Buscando tu ubicación satelital exacta...
+                </div>`;
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    let lat = position.coords.latitude;
+                    let lng = position.coords.longitude;
+                    document.getElementById('coord-lat').value = lat;
+                    document.getElementById('coord-lng').value = lng;
+                    
+                    let linkMapa = `https://maps.google.com/?q=${lat},${lng}`;
+
+                    contenedorGps.innerHTML = `
+                        <div class="w-full p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xl">✅</span>
+                                    <div>
+                                        <p class="text-xs font-black text-emerald-800">¡Ubicación GPS fijada con éxito!</p>
+                                        <p class="text-[10px] text-slate-500">El repartidor tiene tu pin exacto.</p>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="obtenerUbicacionGPS()" class="text-[10px] font-bold text-cyan-700 underline cursor-pointer">Cambiar</button>
+                            </div>
+                            <a href="${linkMapa}" target="_blank" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-lg text-[11px] transition shadow flex items-center justify-center gap-1.5 cursor-pointer">
+                                🗺️ Ver ubicación en el Mapa (Comprobar)
+                            </a>
+                        </div>`;
+                    
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Ubicación fijada!', showConfirmButton: false, timer: 1200 });
+                },
+                (error) => {
+                    contenedorGps.innerHTML = `
+                        <button type="button" onclick="obtenerUbicacionGPS()" class="w-full py-3.5 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl text-xs transition shadow flex items-center justify-center gap-2 cursor-pointer">
+                            <span>⚠️</span> Error de GPS. Toca aquí para reintentar.
+                        </button>`;
+                    Swal.fire({ icon: 'warning', title: 'Permiso denegado', text: 'Por favor activa el GPS de tu dispositivo.' });
+                },
+                { enableHighAccuracy: true }
+            );
+        }
+
+        const menuBaseMaestro = [
+            { id: 1, categoria: "Ceviches", nombre: "Ceviche Camarón Crudo", desc: "Camarón fresco, limón recién exprimido y verdurita", precio: 170, disponible: true },
+            { id: 2, categoria: "Ceviches", nombre: "Ceviche Camarón Cocido", desc: "Camarón suave, verduras y sazón de la casa", precio: 180, disponible: true },
+            { id: 3, categoria: "Ceviches", nombre: "Ceviche Camarón Seco", desc: "Camarón seco de Mexcaltitán acompañado de su verdura", precio: 180, disponible: true },
+            { id: 4, categoria: "Ceviches", nombre: "Ceviche de Calamar", desc: "Tiras de calamar, limón, pepino y cebolla", precio: 175, disponible: true },
+            { id: 5, categoria: "Ceviches", nombre: "Ceviche Atún Fresco", desc: "Cubos de atún, limón, verduras y toque especial", precio: 190, disponible: true },
+            { id: 6, categoria: "Ceviches", nombre: "Ceviche Cuadritos", desc: "Pescado fresco en cubos con limón y sazón inigualable", precio: 160, disponible: true },
+            { id: 7, categoria: "Ceviches", nombre: "Ceviche Mixto", desc: "Camarón crudo, cocido, seco y calamar", precio: 190, disponible: true },
+            { id: 8, categoria: "Aguachiles", nombre: "Aguachile Verde", desc: "Salsa verde de chile serrano, limón, pepino y cebolla", precio: 170, disponible: true },
+            { id: 9, categoria: "Aguachiles", nombre: "Aguachile Rojo", desc: "Salsa roja chile cola de rata y verduras frescas", precio: 170, disponible: true },
+            { id: 10, categoria: "Aguachiles", nombre: "Aguachile Negro", desc: "Salsa negra de la casa con limón y su verdurita", precio: 170, disponible: true },
+            { id: 11, categoria: "Aguachiles", nombre: "Aguachile Mixto", desc: "Mariscos variados en aguachile al gusto", precio: 195, disponible: true, opciones: { titulo: '¿En qué salsa lo preparamos?', tipo: 'radio', valores: ['Salsa Verde', 'Salsa Roja', 'Salsa Negra'] } },
+            { id: 12, categoria: "Molcajetes", nombre: "Molcajete", desc: "Mezcla de mariscos en salsas negras de la casa", precio: 240, disponible: true },
+            { id: 13, categoria: "Molcajetes", nombre: "Molcajete Zurdo", desc: "Variedad especial de mariscos con la receta del Zurdo", precio: 260, disponible: true },
+            { id: 14, categoria: "Para Abrir Apetito", nombre: "Camarones al Gusto", desc: "Diabla, Mojo de ajo, Cucaracha o Vapor. Con ensalada", precio: 200, disponible: true, opciones: { titulo: '¿Cómo preparamos sus camarones?', tipo: 'radio', valores: ['A la Diabla', 'Al Mojo de Ajo', 'Al Vapor', 'A la Cucaracha'] } },
+            { id: 15, categoria: "Barra Caliente", nombre: "Filete de Pescado Empanizado", desc: "Incluye arroz y ensalada", precio: 180, disponible: true },
+            { id: 16, categoria: "Barra Caliente", nombre: "Filete de Pescado a la Plancha", desc: "Incluye arroz y ensalada", precio: 180, disponible: true },
+            { id: 17, categoria: "Barra Caliente", nombre: "Jugo de Camarón", desc: "Caliente y reconfortante", precio: 160, disponible: true },
+            { id: 18, categoria: "Barra Caliente", nombre: "Jugo de Camarón y Calamar", desc: "Deliciosa mezcla", precio: 170, disponible: true },
+            { id: 19, categoria: "Barra Caliente", nombre: "Campechana", desc: "Camarón crudo, seco y calamar", precio: 180, disponible: true },
+            { id: 20, categoria: "Barra Caliente", nombre: "Empanadas de Camarón (5 pz)", desc: "Molida, entero o crudo", precio: 160, disponible: true, opciones: { titulo: '¿De qué camarón las desea?', tipo: 'radio', valores: ['Molida', 'Entero', 'Crudo'] } },
+            { id: 21, categoria: "Barra Caliente", nombre: "Empanadas Camarón/Queso (5 pz)", desc: "Combinación perfecta", precio: 160, disponible: true },
+            { id: 22, categoria: "Barra Caliente", nombre: "Empanadas de Queso (5 pz)", desc: "Rellenas de queso derretido", precio: 130, disponible: true },
+            { id: 23, categoria: "Barra Caliente", nombre: "Camarones al Mojo de Ajo", desc: "Salteados en mantequilla y ajo dorado", precio: 180, disponible: true },
+            { id: 24, categoria: "Barra Caliente", nombre: "Camarones a la Diabla", desc: "Salsa roja picosa con especias", precio: 180, disponible: true },
+            { id: 25, categoria: "Barra Caliente", nombre: "Camarones Empanizados", desc: "Crujientes por fuera, jugosos por dentro", precio: 180, disponible: true },
+            { id: 26, categoria: "Barra Caliente", nombre: "Camarones a la Cucaracha", desc: "Doraditos y crujientes", precio: 180, disponible: true },
+            { id: 27, categoria: "Barra Caliente", nombre: "Camarones al Vapor", desc: "Cocción suave y sabor inigualable", precio: 170, disponible: true },
+            { id: 28, categoria: "Tostadas", nombre: "Tostada Camarón Crudo", desc: "Base crujiente, camarón, limón, pepino y cebolla", precio: 70, disponible: true },
+            { id: 29, categoria: "Tostadas", nombre: "Tostada Camarón Cocido", desc: "Camarón cocido con verduras frescas y limón", precio: 75, disponible: true },
+            { id: 30, categoria: "Tostadas", nombre: "Tostada Camarón Seco", desc: "Limón, jitomate, cebolla y chile", precio: 75, disponible: true },
+            { id: 31, categoria: "Tostadas", nombre: "Tostada de Calamar", desc: "Sazonado con limón y verduras", precio: 75, disponible: true },
+            { id: 32, categoria: "Tostadas", nombre: "Tostada Mixta (2 mariscos)", desc: "Doble marisco con verduras y toque especial", precio: 90, disponible: true, opciones: { titulo: 'Elige exactamente 2 mariscos', tipo: 'checkboxes', minimo: 2, maximo: 2, valores: ['Camarón Crudo', 'Camarón Cocido', 'Camarón Seco', 'Calamar'] } },
+            { id: 33, categoria: "Tostadas", nombre: "Tostada de Atún", desc: "Atún fresco, pepino y cebolla", precio: 90, disponible: true },
+            { id: 34, categoria: "Tostadas", nombre: "Tostada en Aguachile", desc: "Bañada en aguachile verde, rojo o negro", precio: 75, disponible: true, opciones: { titulo: '¿Con qué salsa la bañamos?', tipo: 'radio', valores: ['Salsa Verde', 'Salsa Roja', 'Salsa Negra'] } },
+            { id: 35, categoria: "Tostadas", nombre: "Tostada Zurdo", desc: "Salsa de la casa y mariscos premium (2 tostadas base)", precio: 130, disponible: true }
+        ];
+
+        db.ref('menus/mariscos_el_zurdo').on('value', (snapshot) => {
+            let datosMenu = snapshot.val();
+            if (!datosMenu) {
+                db.ref('menus/mariscos_el_zurdo').set(menuBaseMaestro);
+                menuItemsGlobal = menuBaseMaestro;
+            } else {
+                let menuNubeArray = Array.isArray(datosMenu) ? datosMenu : Object.values(datosMenu);
+                menuItemsGlobal = menuBaseMaestro.map(itemMaestro => {
+                    let itemNube = menuNubeArray.find(m => m.id === itemMaestro.id);
+                    if (itemNube) {
+                        return { ...itemMaestro, precio: itemNube.precio !== undefined ? itemNube.precio : itemMaestro.precio, disponible: itemNube.disponible !== undefined ? itemNube.disponible : itemMaestro.disponible };
+                    }
+                    return itemMaestro;
+                });
+                
+                // Mapear también los nuevos productos agregados desde el admin
+                menuNubeArray.forEach(itemNube => {
+                    if(!menuBaseMaestro.find(m => m.id === itemNube.id)) {
+                        menuItemsGlobal.push(itemNube);
+                    }
+                });
+            }
+            renderizarMenu(menuItemsGlobal);
+        });
+
+        async function verificarPasswordAdmin() {
+            const { value: password } = await Swal.fire({ title: 'Acceso Admin', input: 'password', showCancelButton: true, confirmButtonColor: '#0e7490' });
+            if (password === PASSWORD_ADMIN) window.location.href = "admin-mariscos-el-zurdo.html";
+        }
+
+        function renderizarMenu(menuItems) {
+            const contenedor = document.getElementById('lista-inventario');
+            contenedor.innerHTML = "";
+            let categoriasUnicas = [...new Set(menuItems.map(item => item.categoria))];
+            
+            categoriasUnicas.forEach(categoria => {
+                let itemsDeCategoria = menuItems.filter(item => item.categoria === categoria && item.disponible !== false);
+                if (itemsDeCategoria.length > 0) {
+                    contenedor.innerHTML += `<div class="mt-8 mb-4"><h3 class="bg-cyan-700 text-white font-black text-[11px] uppercase tracking-[0.2em] py-2 px-4 rounded-xl inline-block shadow-md">${categoria}</h3></div>`;
+                    let itemsHtml = '<div class="space-y-3">';
+                    itemsDeCategoria.forEach(item => {
+                        itemsHtml += `
+                            <div class="bg-white p-4 rounded-2xl shadow-sm border flex justify-between items-center gap-4">
+                                <div>
+                                    <h3 class="font-extrabold text-slate-800 text-sm">${item.nombre}</h3>
+                                    <p class="text-xs text-slate-500">${item.desc}</p>
+                                    <p class="text-cyan-700 font-black text-sm mt-1">$${item.precio}</p>
+                                </div>
+                                <button onclick="agregarAlCarrito(${item.id})" class="bg-cyan-700 text-white font-extrabold w-10 h-10 rounded-xl text-xl cursor-pointer hover:bg-cyan-600 transition-colors shadow-sm shrink-0">+</button>
+                            </div>`;
+                    });
+                    itemsHtml += '</div>';
+                    contenedor.innerHTML += itemsHtml;
+                }
+            });
+        }
+
+        // ==========================================
+        // CÓDIGO ACTUALIZADO PARA MINIMO Y MAXIMO
+        // ==========================================
+        async function agregarAlCarrito(id) {
+            if(!tiendaAbierta) return Swal.fire({ toast: true, position: 'top', icon: 'error', title: '¡El local está cerrado!', showConfirmButton: false, timer: 2000 });
+            let prod = menuItemsGlobal.find(p => p.id === id);
+            let seleccionOpcion = "";
+
+            if (prod.opciones) {
+                let swalConfig = { title: prod.opciones.titulo, showCancelButton: true, confirmButtonText: 'Agregar 🛒', cancelButtonText: 'Cancelar', confirmButtonColor: '#0e7490' };
+                let htmlOpciones = '<div class="text-left space-y-3 mt-4 px-4">';
+                prod.opciones.valores.forEach((val) => {
+                    let inputType = prod.opciones.tipo === 'radio' ? 'radio' : 'checkbox';
+                    let inputName = prod.opciones.tipo === 'radio' ? 'name="swal-radio-group"' : '';
+                    let inputClass = prod.opciones.tipo === 'radio' ? 'swal2-radio-custom' : 'swal2-checkbox-custom';
+                    htmlOpciones += `<label class="flex items-center gap-3 text-sm font-medium text-slate-700 cursor-pointer p-2 bg-slate-50 rounded-lg border border-slate-200 hover:bg-cyan-50 transition-colors"><input type="${inputType}" ${inputName} class="w-5 h-5 accent-cyan-700 ${inputClass}" value="${val}"> ${val}</label>`;
+                });
+                htmlOpciones += '</div>';
+                swalConfig.html = htmlOpciones;
+                
+                swalConfig.preConfirm = () => {
+                    if (prod.opciones.tipo === 'radio') {
+                        let seleccionado = document.querySelector('.swal2-radio-custom:checked');
+                        if (!seleccionado) { Swal.showValidationMessage('Por favor selecciona una opción 🦐'); return false; }
+                        return seleccionado.value;
+                    } else {
+                        let seleccionados = Array.from(document.querySelectorAll('.swal2-checkbox-custom:checked')).map(cb => cb.value);
+                        
+                        let min = prod.opciones.minimo || 1;
+                        let max = prod.opciones.maximo || 99;
+
+                        if (seleccionados.length < min) { 
+                            Swal.showValidationMessage(`Selecciona al menos ${min} opción(es) 🦐`); 
+                            return false; 
+                        }
+                        if (seleccionados.length > max) { 
+                            Swal.showValidationMessage(`Selecciona máximo ${max} opción(es) 🦐`); 
+                            return false; 
+                        }
+                        return seleccionados.join(' y ');
+                    }
+                };
+
+                const { value: eleccion } = await Swal.fire(swalConfig);
+                if (!eleccion) return; 
+                seleccionOpcion = eleccion;
+            }
+
+            let cartItemId = seleccionOpcion ? `${id}-${seleccionOpcion}` : id;
+            let existe = carrito.find(p => p.cartItemId === cartItemId);
+            if (existe) existe.cantidad++;
+            else carrito.push({ ...prod, cantidad: 1, cartId: Date.now(), cartItemId: cartItemId, opcionSeleccionada: seleccionOpcion });
+            
+            actualizarCarritoUI();
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: '¡Agregado!', showConfirmButton: false, timer: 900 });
+        }
+
+        function actualizarCarritoUI() {
+            document.getElementById('badge-carrito').innerText = carrito.reduce((s, i) => s + i.cantidad, 0);
+            const contenedor = document.getElementById('items-carrito');
+            if (carrito.length === 0) {
+                contenedor.innerHTML = `<p class="text-center text-slate-400 py-4">Tu carrito está vacío 🥺</p>`;
+                document.getElementById('subtotal-carrito').innerText = "\$0";
+                document.getElementById('total-carrito').innerText = "\$0";
+                return;
+            }
+            contenedor.innerHTML = "";
+            let subtotal = 0;
+            carrito.forEach(i => {
+                subtotal += i.precio * i.cantidad;
+                let textoOpcion = i.opcionSeleccionada ? `<span class="block text-[10px] text-slate-500 ml-4 font-semibold uppercase">👉 ${i.opcionSeleccionada}</span>` : '';
+                contenedor.innerHTML += `<div class="bg-white border p-3 rounded-xl flex justify-between items-center text-xs"><div class="flex-1 pr-2"><b>${i.cantidad}x</b> ${i.nombre}${textoOpcion}</div><div class="font-black text-cyan-700 whitespace-nowrap">$${i.precio * i.cantidad}</div></div>`;
+            });
+            let total = subtotal + 30 + 5;
+            document.getElementById('subtotal-carrito').innerText = `$${subtotal}`;
+            document.getElementById('total-carrito').innerText = `$${total}`;
+        }
+
+        function abrirCarrito() { document.getElementById('modal-carrito').classList.remove('hidden'); }
+        function cerrarCarrito() { document.getElementById('modal-carrito').classList.add('hidden'); }
+
+        function enviarPedidoDirecto() {
+            if(!tiendaAbierta) return; 
+            let nombre = document.getElementById('nombre-cliente').value.trim();
+            let telefono = document.getElementById('telefono-cliente').value.trim();
+            let referencias = document.getElementById('direccion-cliente').value.trim();
+            let lat = document.getElementById('coord-lat').value;
+            let lng = document.getElementById('coord-lng').value;
+            
+            if (!nombre || !telefono || carrito.length === 0) {
+                return Swal.fire({ icon: 'warning', title: 'Faltan datos', text: 'El nombre y el teléfono son obligatorios.' });
+            }
+
+            let direccionFinal = referencias || "Sin referencias";
+            let mapaLink = "";
+            if (lat && lng) {
+                mapaLink = `https://maps.google.com/?q=${lat},${lng}`;
+                direccionFinal = `${referencias} (📍 Ubicación GPS exacta fijada)`;
+            }
+
+            localStorage.setItem('mi_telefono_cliente', telefono);
+            let subtotal = carrito.reduce((s, i) => s + (i.precio * i.cantidad), 0);
+            let total = subtotal + 30 + 5;
+            let itemsHtml = "";
+            carrito.forEach(i => { 
+                let textoOpcion = i.opcionSeleccionada ? ` (${i.opcionSeleccionada})` : '';
+                itemsHtml += `• ${i.cantidad}x ${i.nombre}${textoOpcion} ($${i.precio * i.cantidad})<br>`; 
+            });
+            itemsHtml += `<span class="text-[10px] text-slate-500">+ Envío: $30 | Tarifa App: $5</span>`;
+
+            let nuevoPedido = {
+                idPedido: Date.now(),
+                tienda: "Mariscos El Zurdo", emoji: "🦐", cliente: nombre, telefono, 
+                direccion: direccionFinal,
+                mapaUrl: mapaLink,
+                pagoCon: document.getElementById('monto-pago').value ? `$${document.getElementById('monto-pago').value}` : "Efectivo",
+                total, detalleItems: itemsHtml, hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), estado: "Pendiente ⏳"
+            };
+
+            db.ref('pedidos').push(nuevoPedido)
+            .then(() => {
+                carrito = [];
+                actualizarCarritoUI();
+                cerrarCarrito();
+                Swal.fire({ icon: 'success', title: '¡Pedido Enviado! 🚀', text: 'Serás dirigido al inicio para rastrearlo.', confirmButtonColor: '#0e7490' })
+                .then(() => window.location.href = "index.html");
+            })
+            .catch(error => { Swal.fire({ icon: 'error', title: 'Error', text: 'Revisa tu conexión a internet.' }); });
+        }
+    </script>
+</body>
+</html>
